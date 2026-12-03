@@ -110,6 +110,7 @@ def plain(rgb):
 
 def thumb_url(u, w=1600):
     """upload.wikimedia.org/wikipedia/commons/a/ab/F.jpg -> .../commons/thumb/a/ab/F.jpg/1600px-F.jpg"""
+    u = u.split("?")[0]  # Commons urls carry utm_ tracking parameters since 2026; the thumb path must not
     k = u.split("/wikipedia/commons/")
     if len(k) != 2: return u
     return f"{k[0]}/wikipedia/commons/thumb/{k[1]}/{w}px-{k[1].split('/')[-1]}"
