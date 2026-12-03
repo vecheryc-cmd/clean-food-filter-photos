@@ -5,17 +5,19 @@
 """Clean Food Filter: find openly licensed Wikimedia Commons photos for the standard produce list.
 For each target (item + variety) runs the Commons searches, keeps files whose licence is public domain, CC0,
 CC BY or CC BY-SA, ranks them (plain light background first), and writes numbered contact sheets for review.
-Runs as a Hugging Face CPU job (the workspace cannot reach Wikimedia): env TARGETS_B64 = zlib+base64 JSON list of
+Runs as a Hugging Face CPU job: env TARGETS_B64 = zlib+base64 JSON list of
 {item_id, slug, subject, queries}; env OUTDIR (default "candidates"). Output: dataset DrNimbus/cff-photo-ai,
-produce/<OUTDIR>/ (candidates.json, sheets/sNN.jpg: 4 targets per sheet, numbered tiles with licence and width)."""
+produce/<OUTDIR>/ (candidates.json, sheets/sNN.jpg: 4 targets per sheet, numbered tiles with licence and width).
+Since 2026-12-02 the workspace reaches commons.wikimedia.org / upload.wikimedia.org, so it can also run locally:
+env LOCAL_OUT=<folder> writes there and uploads nothing; requests then go one at a time (Wikimedia's policy)."""
 import io, json, os, re, sys, time, concurrent.futures as cf, base64, zlib
 import numpy as np, requests
 from PIL import Image, ImageDraw, ImageFont
 from huggingface_hub import HfApi
 
 TARGETS = json.loads(zlib.decompress(base64.b64decode(os.environ["TARGETS_B64"])).decode())
-REPO = "DrNimbus/cff-photo-ai"; OUT = "/tmp/out"; os.makedirs(f"{OUT}/sheets", exist_ok=True)
-S = requests.Session(); S.headers["User-Agent"] = "CleanFoodFilter-produce-photos/0.1 (open-licence photo selection; https://clean-food-filter.vercel.app)"
+REPO = "DrNimbus/cff-photo-ai"; LOCAL = os.environ.get("LOCAL_OUT"); OUT = LOCAL or "/tmp/out"; os.makedirs(f"{OUT}/sheets", exist_ok=True)
+S = requests.Session(); S.headers["User-Agent"] = "CleanFoodFilter/0.1 (produce photos; github.com/vecheryc-cmd/clean-food-filter)"
 API = "https://commons.wikimedia.org/w/api.php"
 OK = re.compile(r"^(public domain|pd\b|pd-|cc0|cc[- ]zero|cc by(-sa)? ?\d|cc-by(-sa)?-\d|cc by(-sa)?$|cc-by(-sa)?$)", re.I)
 BAD_LIC = re.compile(r"\bnc\b|\bnd\b|non-?commercial|no ?deriv", re.I)
@@ -61,19 +63,30 @@ def bgscore(img):
     L = band.mean(1); return float(L.mean()), float(band.std(0).mean())
 
 def thumb(c):
-    r = get(c["thumb"]) if c.get("thumb") else None
+    # Commons now answers with thumb.wikimedia.org links; the same file is on upload.wikimedia.org (the only image host
+    # the workspace allowlist has, 2026-12-02)
+    u = re.sub(r"^https://thumb\.wikimedia\.org/", "https://upload.wikimedia.org/", (c.get("thumb") or "").split("?")[0])
+    r = get(u) if u else None
     if not r or r.status_code != 200: return None
     try: return Image.open(io.BytesIO(r.content)).convert("RGB")
     except Exception: return None
 
-results = []
+# Two-part run (2026-12-02: Wikimedia answered 429 to the workspace's API calls and to the job's thumbnail calls):
+# SEARCH_ONLY=1 (Hugging Face job) runs only the Commons searches and uploads raw.json; FROM_JSON=<raw.json> (workspace)
+# skips the searches and fetches the thumbnails, one at a time, from upload.wikimedia.org.
+SEARCH_ONLY = os.environ.get("SEARCH_ONLY") == "1"; FROM = os.environ.get("FROM_JSON")
+RAW = {f"{t['item_id']}/{t['slug']}": t["raw"] for t in json.load(open(FROM))} if FROM else {}
+results, raw_out = [], []
 for n, t in enumerate(TARGETS):
     seen, cands = set(), []
-    for q in t["queries"]:
-        for c in search(q):
-            if c["title"] in seen: continue
-            seen.add(c["title"]); cands.append(c)
-        time.sleep(0.3)
+    if FROM:
+        cands = RAW.get(f"{t['item_id']}/{t['slug']}", [])
+    else:
+        for q in t["queries"]:
+            for c in search(q):
+                if c["title"] in seen: continue
+                seen.add(c["title"]); cands.append(c)
+            time.sleep(1.0)
     # pre-rank by words, then fetch thumbs for the best 26
     for c in cands:
         s = 0.0; tl = c["title"] + " " + c["desc"][:120]
@@ -81,7 +94,9 @@ for n, t in enumerate(TARGETS):
         if BADW.search(c["title"]): s -= 2
         s -= 0.05 * c["rank"]; c["pre"] = s
     cands.sort(key=lambda c: -c["pre"]); cands = cands[:26]
-    with cf.ThreadPoolExecutor(4) as ex: ths = list(ex.map(thumb, cands))
+    if SEARCH_ONLY:
+        raw_out.append({**t, "raw": cands}); print(n, t["item_id"], t["slug"], len(cands), flush=True); continue
+    with cf.ThreadPoolExecutor(1 if LOCAL else 4) as ex: ths = list(ex.map(thumb, cands))
     keep = []
     for c, im in zip(cands, ths):
         if im is None: continue
@@ -91,6 +106,12 @@ for n, t in enumerate(TARGETS):
     keep.sort(key=lambda c: -c["score"]); keep = keep[:12]
     t["cands"] = keep; results.append(t)
     print(n, t["item_id"], t["slug"], len(cands), "->", len(keep), flush=True)
+
+if SEARCH_ONLY:
+    json.dump(raw_out, open(f"{OUT}/raw.json", "w"), indent=1, ensure_ascii=False)
+    HfApi().upload_file(path_or_fileobj=f"{OUT}/raw.json", path_in_repo=f"produce/{os.environ.get('OUTDIR', 'candidates')}/raw.json",
+                        repo_id=REPO, repo_type="dataset", commit_message="produce photo search results")
+    print("done (search only)", len(raw_out), "targets", flush=True); sys.exit(0)
 
 # contact sheets: 4 targets per sheet, 9 tiles per row
 TW, TH, LH = 150, 150, 34
@@ -113,6 +134,8 @@ for s in range(0, len(results), 4):
 for t in results:
     for c in t["cands"]: c.pop("_im", None)
 json.dump(results, open(f"{OUT}/candidates.json", "w"), indent=1, ensure_ascii=False)
+if LOCAL:
+    print("done (local)", len(results), "targets", sum(len(t["cands"]) for t in results), "candidates", flush=True); sys.exit(0)
 api = HfApi(); api.create_repo(REPO, repo_type="dataset", private=True, exist_ok=True)
 api.upload_folder(folder_path=OUT, path_in_repo=f"produce/{os.environ.get('OUTDIR', 'candidates')}", repo_id=REPO, repo_type="dataset", commit_message="produce photo candidates")
 print("done", len(results), "targets", sum(len(t["cands"]) for t in results), "candidates", flush=True)

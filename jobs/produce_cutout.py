@@ -24,15 +24,18 @@ from huggingface_hub import HfApi
 from huggingface_hub import hf_hub_download
 REPO = "DrNimbus/cff-photo-ai"; OUT = "/tmp/out"; TAG = os.environ.get("TAG", "final")
 PICKS = json.loads(zlib.decompress(base64.b64decode(os.environ["PICKS_B64"])).decode())
+# a pick either names candidate k of target t in a candidate list in the dataset (src), or carries the candidate's
+# fields itself (src = "inline": title, url, w, h, page, licence, licence_url, artist, credit, desc; 2026-12-02, when
+# the Commons search ran in the workspace)
 CANDS = {src: json.load(open(hf_hub_download(REPO, f"produce/{src}/candidates.json", repo_type="dataset")))
-         for src in {p["src"] for p in PICKS}}
+         for src in {p["src"] for p in PICKS} if src != "inline"}
 SEL = []
 for p in PICKS:
-    c = CANDS[p["src"]][p["t"]]["cands"][p["k"]]
-    SEL.append({**p, **{k: c[k] for k in ("title", "url", "w", "h", "page", "licence", "licence_url", "artist", "credit", "desc")}})
+    c = p if p["src"] == "inline" else CANDS[p["src"]][p["t"]]["cands"][p["k"]]
+    SEL.append({**p, **{k: c.get(k, "") for k in ("title", "url", "w", "h", "page", "licence", "licence_url", "artist", "credit", "desc")}})
 DEV = "cuda" if torch.cuda.is_available() else "cpu"
 print("device", DEV, len(SEL), "photos", flush=True)
-S = requests.Session(); S.headers["User-Agent"] = "CleanFoodFilter-produce-photos/0.1 (open-licence photo selection; https://clean-food-filter.vercel.app)"
+S = requests.Session(); S.headers["User-Agent"] = "CleanFoodFilter/0.1 (produce photos; github.com/vecheryc-cmd/clean-food-filter)"
 
 # uploader and any required attribution text, for files whose Author field is empty or says "myself"
 for i in range(0, len(SEL), 40):
@@ -113,18 +116,22 @@ def thumb_url(u, w=1600):
 
 
 def fetch(s):
+    # curl, not requests: on 2026-12-02 upload.wikimedia.org answered 429 to python-requests but 200 to curl
+    import subprocess
     for u in ([thumb_url(s["url"])] if s.get("w", 9999) > 1700 else []) + [s["url"]]:
-        for k in range(4):
-            try:
-                r = S.get(u, timeout=60)
-                if r.status_code == 200:
-                    im = ImageOps.exif_transpose(Image.open(io.BytesIO(r.content))).convert("RGB")
+        for k in range(6):
+            p = subprocess.run(["curl", "-s", "-m", "90", "-A", S.headers["User-Agent"], "-o", "/tmp/dl.bin", "-w", "%{http_code}", u],
+                               capture_output=True)
+            code = p.stdout.decode().strip()
+            if code == "200":
+                try:
+                    im = ImageOps.exif_transpose(Image.open("/tmp/dl.bin")).convert("RGB")
                     if max(im.size) > 1800: im.thumbnail((1800, 1800), Image.LANCZOS)
                     return np.asarray(im)
-                if r.status_code in (429, 503): time.sleep(3 + 4 * k); continue
-                break
-            except Exception as e:
-                print("fetch error", u, e, flush=True); time.sleep(3)
+                except Exception as e:
+                    print("decode error", u, e, flush=True); break
+            if code in ("429", "503", "000"): time.sleep(4 + 5 * k); continue
+            print("fetch", code, u, flush=True); break
     return None
 
 
