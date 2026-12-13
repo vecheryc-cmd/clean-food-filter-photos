@@ -1,0 +1,33 @@
+# Saves USDA FSIS's public recall feed every 3 days, because USDA's firewall refuses the cloud sandbox that refreshes the
+# Clean Food Filter recall list. One plain request with an honest User-Agent per run; writes only fsis/fsis_recalls.json.
+name: Save USDA FSIS recalls
+on:
+  schedule:
+    - cron: "17 2 */3 * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  save:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch the feed
+        run: |
+          curl -sS --fail --max-time 60 -A "CleanFoodFilter/0.1 (recall list; github.com/vecheryc-cmd/clean-food-filter)" \
+            -o /tmp/fsis.json "https://www.fsis.usda.gov/fsis/api/recall/v/1"
+          mkdir -p fsis
+          python3 - <<'PY'
+          import json, datetime
+          d = json.load(open("/tmp/fsis.json"))
+          assert isinstance(d, list) and len(d) > 0, "empty or unexpected answer"
+          json.dump({"fetched": datetime.date.today().isoformat(), "data": d}, open("fsis/fsis_recalls.json", "w"))
+          print(len(d), "FSIS records saved")
+          PY
+      - name: Commit
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add fsis/fsis_recalls.json
+          git commit -m "FSIS recall feed saved $(date -u +%F)" || exit 0
+          git push
