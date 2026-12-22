@@ -23,7 +23,7 @@ def feat(im):
     rag = float((sm != f).sum()) / max(1, ar); (_, (w, hh), _) = cv2.minAreaRect(c); rect = ar / max(1, w * hh)
     L = im.mean(2)[f > 0]
     d = cv2.convexityDefects(c, cv2.convexHull(c, returnPoints=False)) if len(c) > 5 else None
-    dep = float(d[:, 0, 3].max() / 256 / np.sqrt(ar)) if d is not None else 0
+    dep = float(d.reshape(-1, 4)[:, 3].max() / 256 / np.sqrt(ar)) if d is not None else 0
     return f, [round(s, 3), round(r, 3), round(rag, 4), round(rect, 3), round(dep, 3), round(float(L.mean()), 1), round(float(L.std()), 1)]
 rows = [["barcode", "iou"] + [f"{k}_{n}" for k in "ab" for n in ("sol", "per", "rag", "rect", "dent", "lum", "std")] + ["note_a", "note_b", "hand_area"]]
 for fn in fs:
