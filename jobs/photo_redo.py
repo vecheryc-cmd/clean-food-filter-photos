@@ -1,7 +1,7 @@
 # /// script
 # requires-python = ">=3.10,<3.13"
 # dependencies = [
-#   "torch>=2.5.1", "torchvision", "transformers==4.47.1", "timm", "kornia", "einops", "sam2==1.1.0",
+#   "torch==2.6.0", "torchvision==0.21.0", "transformers==4.47.1", "timm", "kornia", "einops", "sam2==1.1.0",
 #   "numpy", "opencv-contrib-python-headless", "pillow", "huggingface_hub<1", "requests", "onnxruntime",
 # ]
 # ///
