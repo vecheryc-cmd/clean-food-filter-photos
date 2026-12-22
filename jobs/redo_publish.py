@@ -7,9 +7,14 @@
 import argparse, collections, io, os, zipfile, requests
 from PIL import Image
 from huggingface_hub import HfApi, hf_hub_download, CommitOperationAdd
-P = argparse.ArgumentParser(); P.add_argument("--list", required=True); P.add_argument("--repo", default="DrNimbus/cff-photo-ai"); A = P.parse_args()
+P = argparse.ArgumentParser(); P.add_argument("--list", required=True); P.add_argument("--repo", default="DrNimbus/cff-photo-ai"); P.add_argument("--codes", default=""); A = P.parse_args()
 api = HfApi(); by = collections.OrderedDict(); ops = []; n = miss = 0
-for s, k, c in requests.get(A.list, timeout=60).json()["items"]: by.setdefault(s, []).append((k, c))
+J = requests.get(A.list, timeout=60).json()
+if A.codes:   # the barcodes the reviewers wrote down must be the ones the sheets were made from
+    import json
+    real = json.load(open(hf_hub_download(A.repo, A.codes, repo_type="dataset"))); wrong = [(a, b) for a, b in zip(real, J["all"]) if a != b]
+    print("barcodes checked", len(real), "wrong", len(wrong), wrong[:5], flush=True); assert len(real) == len(J["all"]) and not wrong
+for s, k, c in J["items"]: by.setdefault(s, []).append((k, c))
 def flush(force=False):
     global ops
     if ops and (force or len(ops) >= 400): api.create_commit(A.repo, repo_type="dataset", operations=ops, commit_message=f"redo photos passed ({n})"); ops = []
