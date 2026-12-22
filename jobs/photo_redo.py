@@ -101,16 +101,14 @@ def compose(rgb, a):
 
 def hands(rgb, im, sk, P0):
     h, w = sk.shape; N = h * w; out = np.zeros((h, w), bool); info = []
-    boxes = []
-    for sc, b in detect(im, "hand. finger.", 0.22)[:8]:
+    for sc, b in detect(im, "hand. finger.", 0.3)[:6]:
         b = [max(0, b[0]), max(0, b[1]), min(w - 1, b[2]), min(h - 1, b[3])]; got = None
         if (b[2] - b[0]) * (b[3] - b[1]) <= 0.6 * N:
             m, s = sam(box=b)
             for i in np.argsort(-s):
-                if 0.002 * N < m[i].sum() < 0.4 * N and sk[m[i]].mean() >= (0.55 if sc >= 0.3 else 0.7): got = m[i]; break
+                if 0.002 * N < m[i].sum() < 0.4 * N and sk[m[i]].mean() >= 0.55: got = m[i]; break
         info.append(f"{sc:.2f}{'+' if got is not None else '-'}")
         if got is not None: out |= got
-        if (b[2] - b[0]) * (b[3] - b[1]) <= 0.6 * N: boxes.append(b)
     # a hand comes in from outside the photo, or lies mostly outside the package; else it is the food's own colour
     if out.any():
         Hu = hull(P0) if P0.any() else np.zeros_like(out); n, lab, st, _ = cv2.connectedComponentsWithStats(out.astype(np.uint8), 8); keep = np.zeros_like(out)
@@ -118,17 +116,6 @@ def hands(rgb, im, sk, P0):
             x0, y0, ww, hh, a = st[k]; c = lab == k
             if x0 <= 3 or y0 <= 3 or x0 + ww >= w - 4 or y0 + hh >= h - 4 or (c & Hu).sum() / max(1, a) < 0.8: keep |= c
         out = keep
-    # slivers of finger the outline missed: spots of this hand's own colour, near the hand, at the package's edge
-    if out.any():
-        lab_ = cv2.cvtColor(cv2.GaussianBlur(rgb, (0, 0), 1.5), cv2.COLOR_RGB2LAB).astype(np.float32); core = shrink(out, 3); core = core if core.any() else out
-        v = lab_[core]; md = np.median(v, 0); sd = np.maximum(v.std(0), [12, 4, 4]); dist = np.sqrt((((lab_ - md) / sd) ** 2 * [0.5, 1, 1]).sum(2))
-        zone = grow(out, max(8, int(0.05 * min(h, w)))); g = int(0.02 * max(h, w))
-        for b in boxes: zone[max(0, int(b[1]) - g):int(b[3]) + g, max(0, int(b[0]) - g):int(b[2]) + g] = 1
-        c = (dist < 1.8) & sk & zone & ~out; c = cv2.morphologyEx(c.astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
-        near = grow(out, 6) | ~shrink(P0, 6); n, lab, st, _ = cv2.connectedComponentsWithStats(c, 8); add = 0
-        for k in range(1, n):
-            if 12 < st[k, 4] < 0.02 * N and (lab == k)[near].any(): out |= lab == k; add += int(st[k, 4])
-        info.append(f"slivers {add / N:.4f}")
     return out, info
 def finish(rgb, M, Hd, Hm, p):
     """M package mask (may include hand) -> image, note"""
@@ -204,7 +191,11 @@ def run(si, items):
     lb = io.StringIO(); csv.writer(lb).writerows(rows); z.writestr("log.csv", lb.getvalue()); z.close(); ss = sheets(rev, tag)
     ops = [CommitOperationAdd(f"redo/{tag}.zip", zb.getvalue()), CommitOperationAdd(f"redo_sheets/{tag}/log.csv", lb.getvalue().encode()),
            CommitOperationAdd(f"redo_sheets/{tag}/manifest.json", json.dumps({f: m for f, _, m in ss}).encode())] + [CommitOperationAdd(f"redo_sheets/{tag}/{f}", d) for f, d, _ in ss]
-    api.create_commit(A.repo, repo_type="dataset", operations=ops, commit_message=f"redo {tag}")
+    for k in range(6):
+        try: api.create_commit(A.repo, repo_type="dataset", operations=ops, commit_message=f"redo {tag}"); break
+        except Exception as e:
+            print("commit retry", k, repr(e)[:150], flush=True); time.sleep(10 + 15 * k)
+            if k == 5: raise
     dt = time.time() - t0; print(f"{tag}: {sum(r[1] == 'ok' for r in rows)}/{len(rows)} ok, {dt:.0f}s ({dt / max(1, len(rows)):.2f}s/photo)", flush=True)
 items = list(requests.get(A.list, timeout=60).json().items()); items = items[:A.limit] if A.limit else items
 only = {int(x) for x in A.only_shards.split(",") if x}; new = 0; T0 = time.time()
