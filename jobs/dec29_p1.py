@@ -223,6 +223,7 @@ def main():
     title = lambda p: ((p["b"] + " ") if p["b"] and p["b"].lower() not in p["n"].lower() else "") + p["n"] + (f" ({p['q']})" if p.get("q") else "")
     if ft not in have and os.path.isdir(fc + "/flashinfer"):
         b = io.BytesIO(); t = tarfile.open(fileobj=b, mode="w"); t.add(fc + "/flashinfer", "flashinfer"); t.close(); up(ft, b.getvalue())
+    BG = []; bgp = cf.ThreadPoolExecutor(2)
     # 1. look at every upload
     if A.fake: ask = lambda prompts, schema, m: [fake(schema) for _ in prompts]
     full = {}; pool = cf.ThreadPoolExecutor(A.workers)
@@ -304,11 +305,13 @@ def main():
             for d, _ in R:
                 z.writestr(f"src/{d['c']}_{d['i']}.webp", enc(d["rgb"], 92))
                 for kk in "AB": z.writestr(f"src/{d['c']}_{d['i']}_{kk}.png", cv2.imencode(".png", d[kk])[1].tobytes())
-        z.writestr("log.json", json.dumps(log)); z.close(); up(name, zb.getvalue())
+        z.writestr("log.json", json.dumps(log)); z.close(); BG.append(bgp.submit(up, name, zb.getvalue()))
         say(name, len(cs), "products", len(L), "cutouts", len(Q), "pictures, ok for", sum(any(r["ok"] for r in log[c]["res"]) for c in cs), f"| get {t2 - t:.0f}s cut {t3 - t2:.0f}s compose {t4 - t3:.0f}s judge {t5 - t4:.0f}s zip {time.time() - t5:.0f}s")
         if A.masks or len(codes) <= 100:
+            BG[-1].result()
             r = requests.head(hf_hub_url(A.repo, name, repo_type="dataset"), headers={"Authorization": f"Bearer {get_token()}"}, allow_redirects=False); print("SIGNED", r.headers.get("Location"), flush=True)
     if A.next:
         it = list(requests.get(A.next, timeout=90).json().items()); tg = A.next.split("/")[-1][:-5]; S2 = read_scores(tg); T2 = {}; t2 = threading.Thread(target=load_thumbs, args=(tg, it, S2, T2)); t2.start(); look(tg, it, S2, T2, t2, lambda cs: None)
+    for f in BG: f.result()
     say("ALL DONE"); os._exit(0)
 if __name__ == "__main__": main()
