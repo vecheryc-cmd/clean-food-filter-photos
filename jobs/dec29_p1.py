@@ -11,16 +11,24 @@ P = argparse.ArgumentParser()
 P.add_argument("--list", required=True); P.add_argument("--tag", required=True); P.add_argument("--base", required=True)   # raw URL of the jobs folder
 P.add_argument("--mode", default="full"); P.add_argument("--repo", default="DrNimbus/cff-photo-ai"); P.add_argument("--chunk", type=int, default=400)
 P.add_argument("--top", type=int, default=3); P.add_argument("--maxup", type=int, default=40); P.add_argument("--start", type=int, default=0); P.add_argument("--n", type=int, default=0)
-P.add_argument("--masks", action="store_true"); P.add_argument("--minutes", type=float, default=55); P.add_argument("--model", default="Qwen/Qwen3.6-35B-A3B-FP8"); P.add_argument("--workers", type=int, default=6)
+P.add_argument("--masks", action="store_true"); P.add_argument("--minutes", type=float, default=55); P.add_argument("--model", default="Qwen/Qwen3.6-35B-A3B-FP8"); P.add_argument("--workers", type=int, default=16)
 P.add_argument("--util", type=float, default=0.62); P.add_argument("--only", default="")   # --only: file with barcodes
 A = P.parse_args() if __name__ == "__main__" or "--list" in sys.argv else P.parse_args(["--list", "", "--tag", "", "--base", ""])
 OFF = "https://images.openfoodfacts.org/images/products/"
+S3 = "https://openfoodfacts-images.s3.eu-west-3.amazonaws.com/data/"   # Open Food Facts' own copy for bulk use (AWS open data)
+OFFSEM = threading.Semaphore(4)
 
 def folder(c):
     if len(c) <= 8: return c
     c = c.zfill(13); return f"{c[:3]}/{c[3:6]}/{c[6:9]}/{c[9:]}"
 loc = threading.local()
 def get(u, tries=4):
+    if u.startswith(OFF):
+        d = get(S3 + u[len(OFF):], 3)
+        if d: return d
+        with OFFSEM: return get0(u, tries)
+    return get0(u, tries)
+def get0(u, tries):
     import requests
     if not hasattr(loc, "s"): loc.s = requests.Session(); loc.s.headers["User-Agent"] = "CleanFoodFilter/1.0 (photo clean-up)"
     for k in range(tries):
@@ -39,24 +47,28 @@ def ids(p):
     """uploads worth a look, newest first; the ones used as ingredients / nutrition / packaging pictures are left out"""
     u = [x for x in p["u"] if x[0] not in p["o"] or x[0] in p["f"]]; u.sort(key=lambda x: (x[0] in p["f"], x[3], int(x[0])), reverse=True)
     return [x[0] for x in u[:A.maxup]]
-def probe(code, p):
+def bulk(u): return get0(S3 + u[len(OFF):], 3)
+def probe(code, p, g):
     """products the export has no list for: uploads are numbered from 1"""
-    out = []; miss = 0
-    for k in range(1, 61):
-        d = get(urls(code, p, str(k))[0], 2)
-        if d: out.append((str(k), d)); miss = 0
+    out = {}; miss = 0
+    for k in range(1, 81):
+        d = g(urls(code, p, str(k))[0])
+        if d: out[str(k)] = d; miss = 0
         else: miss += 1
-        if miss >= 4: break
+        if miss >= 5: break
     return out
+TP = cf.ThreadPoolExecutor(24)
 def thumbs(code, p):
-    r = {}; d = get(p["img"])
-    if d: r["cur"] = d
-    L = ids(p)
+    """the small pictures of a product: the bulk copy first; only what it lacks comes from the site itself"""
+    L = ids(p); r = {}
     if L:
-        for i in L:
-            d = get(urls(code, p, i)[0])
+        for i, d in zip(L, TP.map(lambda i: bulk(urls(code, p, i)[0]), L)):
+            if d is None and (not r or i in p["f"]): d = get(urls(code, p, i)[0], 2)
             if d: r[i] = d
-    else: r.update(probe(code, p))
+    else: r = probe(code, p, bulk)
+    if not r:
+        d = get(p["img"], 3)
+        if d: r["cur"] = d
     return code, r
 
 if A.mode == "thumbs":
@@ -132,7 +144,7 @@ def main():
     import numpy as np, cv2, requests, torch
     from PIL import Image, ImageOps
     from huggingface_hub import HfApi, hf_hub_download, hf_hub_url, get_token
-    os.environ.setdefault("VLLM_WORKER_MULTIPROCESSING_METHOD", "spawn")
+    os.environ.update(VLLM_WORKER_MULTIPROC_METHOD="spawn", VLLM_LOGGING_LEVEL="WARNING", HF_HUB_DISABLE_PROGRESS_BARS="1", TQDM_DISABLE="1", HF_XET_HIGH_PERFORMANCE="1")
     open("dec29_compose.py", "w").write(requests.get(A.base + "/dec29_compose.py", timeout=60).text); sys.path.insert(0, os.getcwd()); import dec29_compose as D
     T0 = time.time(); say = lambda *a: print(f"[{time.time() - T0:.0f}s]", *a, flush=True)
     api = HfApi(); have = set(api.list_repo_files(A.repo, repo_type="dataset")); items = list(requests.get(A.list, timeout=90).json().items())
@@ -165,7 +177,7 @@ def main():
     # 1. look at every upload
     sf = f"d29/{A.tag}_scores.json"; SC = json.loads(open(hf_hub_download(A.repo, sf, repo_type="dataset")).read()) if sf in have else {}; full = {}; pool = cf.ThreadPoolExecutor(A.workers)
     def big(c, i):
-        p = prod[c]; s, l = urls(c, p, i); return get(l) or (get(l.replace(".jpg", ".full.jpg")) if i != "cur" else None) or get(s)
+        p = prod[c]; s, l = urls(c, p, i); return get(l, 3) or get(s, 3)
     done = {f for f in have if re.fullmatch(rf"d29/{re.escape(A.tag)}_\d+\.zip", f)}
     def picks(c):
         p = prod[c]; dims = {x[0]: (x[1], x[2], x[3]) for x in p["u"]}; return rank(p, SC.get(c, {}), dims)[:A.top]
