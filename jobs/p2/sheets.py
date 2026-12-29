@@ -6,12 +6,19 @@
 import argparse, io, os, tarfile, requests, concurrent.futures as cf
 from PIL import Image, ImageDraw, ImageFont
 from huggingface_hub import HfApi, hf_hub_download, CommitOperationAdd
-P = argparse.ArgumentParser(); P.add_argument("--spec", required=True); P.add_argument("--cols", type=int, default=14); P.add_argument("--rows", type=int, default=9); P.add_argument("--px", type=int, default=138); P.add_argument("--repo", default="DrNimbus/cff-photo-ai"); A = P.parse_args()
-api = HfApi(token=os.environ["HF_TOKEN"]); S = requests.get(A.spec, timeout=60).json(); T = {}; F = ImageFont.load_default(12); ops = []; t = A.px
+P = argparse.ArgumentParser(); P.add_argument("--spec", default=""); P.add_argument("--auto", default=""); P.add_argument("--cols", type=int, default=14); P.add_argument("--rows", type=int, default=9); P.add_argument("--px", type=int, default=138); P.add_argument("--repo", default="DrNimbus/cff-photo-ai"); A = P.parse_args()
+api = HfApi(token=os.environ["HF_TOKEN"]); S = requests.get(A.spec, timeout=60).json() if A.spec else {}; T = {}; F = ImageFont.load_default(12); ops = []; t = A.px
 def tar(f):
     if f not in T: T[f] = tarfile.open(hf_hub_download(A.repo, f"p2/{f}.tar", repo_type="dataset", token=os.environ["HF_TOKEN"])); T[f].getmembers()
     return T[f]
 def load(b): return Image.open(io.BytesIO(b)).convert("RGB").resize((t, t), Image.LANCZOS)
+if A.auto:      # from the repair lists: every photo turned, every lean of 4 degrees or more, and 126 others at random per file
+    import csv, random; random.seed(7); S = {"rturn": [], "rlean": [], "rrand": []}
+    for f in A.auto.split(","):
+        R = [r for r in csv.DictReader(open(hf_hub_download(A.repo, f"p2/out_{f}.csv", repo_type="dataset", token=os.environ["HF_TOKEN"]))) if r["state"] == "fixed"]
+        tu = [r for r in R if r["turn"] != "0"]; le = [r for r in R if r["turn"] == "0" and abs(float(r["deg"])) >= 4]; ot = [r for r in R if r not in tu and r not in le]
+        for k, L in (("rturn", tu), ("rlean", le), ("rrand", random.sample(ot, min(63, len(ot))))): S[k] += [["out_" + f, r["c"], f"{r['deg']}"] for r in L]
+    ops.append(CommitOperationAdd("p2/sheets/auto.json", __import__("json").dumps(S).encode())); print({k: len(v) for k, v in S.items()}, flush=True)
 for nm, L in S.items():
     n = A.cols * A.rows
     for k in range(0, len(L), n):
