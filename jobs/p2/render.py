@@ -28,6 +28,7 @@ def main():
         q = m.name.split("/")
         if len(q) == 4 and q[1] == "p": G[q[3][:-5]] = Z.extractfile(m).read()
     print("ready", len(G), f"{time.time() - T0:.0f}s", flush=True)
+    TU = json.load(urllib.request.urlopen(A.base + "/turns.json", timeout=60))   # quarter turns (counter-clockwise), checked by eye
     ONLY = set(json.load(urllib.request.urlopen(A.only, timeout=60))) if A.only else set()
     for pk in A.packs.split(","):
         pk = int(pk); nm = f"p2/{A.out}_{pk:02d}"; src = f"p2/orig_{pk:02d}.tar"
@@ -40,7 +41,7 @@ def main():
         for j in range(0, len(names), 64):
             B = [(n, G[n], [T.extractfile(q).read() for q in by[n]]) for n in names[j:j + 64] if n in G]; S = list(pool.map(hires.stage1, B)); good = [s for s in S if s[1] is not None]; rows += [dict(c=s[0], fail=s[2]) for s in S if s[1] is None]; PR = []
             for k in range(0, len(good), 4): PR += prob([g[1][0] for g in good[k:k + 4]]) if BR is not None else [None] * len(good[k:k + 4])
-            fut += [pool.submit(hires.stage3, (g[0], g[1][0], g[1][1], p, g[2])) for g, p in zip(good, PR)]
+            fut += [pool.submit(hires.stage3, (g[0], g[1][0], g[1][1], p, dict(g[2], turn=TU.get(g[0], 0)))) for g, p in zip(good, PR)]
             while fut and (len(fut) > 128 or j + 64 >= len(names)):
                 c, b, i, b2 = fut.pop(0).result()
                 if b is None: rows.append(dict(c=c, fail=i.get("why"))); continue

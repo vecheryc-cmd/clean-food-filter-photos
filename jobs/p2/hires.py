@@ -93,7 +93,7 @@ def biggest(m):
 def finish(H,A,info,key):
     H=H.astype(np.float32); inn=(A>.985).astype(np.float32); inn=cv2.erode(inn,np.ones((3,3))); den=cv2.GaussianBlur(inn,(0,0),3)+1e-4; Fg=cv2.GaussianBlur(H*inn[...,None],(0,0),3)/den[...,None]
     w=np.where((den>.02),np.clip((1-inn),0,1),0)[...,None]*np.clip((1-A)*2.5,0,1)[...,None]; H=H*(1-w)+Fg*w
-    R=np.clip(H*A[...,None]+255*(1-A[...,None]),0,255).astype(np.uint8); d,li=lean(R); d=round(float(d),1) if abs(d)>=1 else 0; info[key]=d
+    R=np.clip(H*A[...,None]+255*(1-A[...,None]),0,255).astype(np.uint8); R=np.ascontiguousarray(np.rot90(R,info.get('turn',0)//90)); d,li=lean(R); d=round(float(d),1) if abs(d)>=1 else 0; info[key]=d
     return cv2.imencode('.webp',frame(R,0,d),[cv2.IMWRITE_WEBP_QUALITY,90])[1].tobytes()
 def stage3(a):
     """new soft edge (BiRefNet) where the two outlines agree on the object, else the old outline and the new one as an
