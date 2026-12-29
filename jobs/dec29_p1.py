@@ -13,7 +13,7 @@ P.add_argument("--list", required=True); P.add_argument("--tag", required=True);
 P.add_argument("--mode", default="full"); P.add_argument("--repo", default="DrNimbus/cff-photo-ai"); P.add_argument("--chunk", type=int, default=400)
 P.add_argument("--top", type=int, default=3); P.add_argument("--maxup", type=int, default=40); P.add_argument("--start", type=int, default=0); P.add_argument("--n", type=int, default=0)
 P.add_argument("--masks", action="store_true"); P.add_argument("--minutes", type=float, default=55); P.add_argument("--model", default="Qwen/Qwen3.6-35B-A3B-FP8"); P.add_argument("--workers", type=int, default=16)
-P.add_argument("--util", type=float, default=0.62); P.add_argument("--next", default=""); P.add_argument("--fake", action="store_true"); P.add_argument("--eager", action="store_true"); P.add_argument("--only", default="")   # --only: file with barcodes
+P.add_argument("--util", type=float, default=0.62); P.add_argument("--thumbs", default=""); P.add_argument("--scores", default=""); P.add_argument("--next", default=""); P.add_argument("--fake", action="store_true"); P.add_argument("--eager", action="store_true"); P.add_argument("--only", default="")   # --only: file with barcodes
 A = P.parse_args() if __name__ == "__main__" or "--list" in sys.argv else P.parse_args(["--list", "", "--tag", "", "--base", ""])
 OFF = "https://images.openfoodfacts.org/images/products/"
 S3 = "https://openfoodfacts-images.s3.eu-west-3.amazonaws.com/data/"   # Open Food Facts' own copy for bulk use (AWS open data)
@@ -209,14 +209,16 @@ def main():
     def load_thumbs(tag, items, SC0, T):
         need = {c for c, _ in items if c not in SC0}
         if not need: return
-        for f in sorted(f for f in have if re.fullmatch(rf"d29/thumbs_{re.escape(tag)}_\d+\.zip", f)):
+        for f in sorted(f for f in have if re.fullmatch(rf"d29/thumbs_({'|'.join((A.thumbs or tag).split(','))})_\d+\.zip", f)):
             z = zipfile.ZipFile(hf_hub_download(A.repo, f, repo_type="dataset")); t = {}
             for n in z.namelist():
                 c, i = n[:-4].split("/")
                 if c in need: t.setdefault(c, {})[i] = z.read(n)
             T.update(t)   # whole products only: the reader takes a product as soon as it is here
         for c, r in ex.map(lambda kv: thumbs(*kv), [kv for kv in items if kv[0] in need and kv[0] not in T]): T[c] = r
-    SC = read_scores(A.tag); T = {}; th = threading.Thread(target=load_thumbs, args=(A.tag, items, SC, T)); th.start()
+    SC = read_scores(A.tag)
+    for t_ in A.scores.split(",") if A.scores else []: SC = {**read_scores(t_), **SC}   # what earlier runs already looked at
+    T = {}; th = threading.Thread(target=load_thumbs, args=(A.tag, items, SC, T)); th.start()
     import tarfile; fc = os.path.expanduser("~/.cache"); ft = "d29/flashinfer_cache.tar"   # compiled kernels from an earlier run: 90 s less at the start
     if ft in have: tarfile.open(hf_hub_download(A.repo, ft, repo_type="dataset")).extractall(fc, filter="data"); say("kernels restored")
     CUT = {}
@@ -227,7 +229,7 @@ def main():
     if not A.fake:
         from vllm import LLM, SamplingParams
         from vllm.sampling_params import StructuredOutputsParams
-        llm = LLM(model=A.model, max_model_len=4096, gpu_memory_utilization=A.util, limit_mm_per_prompt={"image": 2, "video": 0}, max_num_seqs=256, enable_prefix_caching=True, mm_processor_cache_gb=0, seed=1, enforce_eager=A.eager)
+        llm = LLM(model=A.model, max_model_len=4096, gpu_memory_utilization=A.util, limit_mm_per_prompt={"image": 2, "video": 0}, max_num_seqs=384, enable_prefix_caching=True, mm_processor_cache_gb=0, seed=1, enforce_eager=A.eager)
         say("model ready"); tc = threading.Thread(target=cutters); tc.start()
     def ask(prompts, schema, maxtok):
         sp = SamplingParams(temperature=0, max_tokens=maxtok, structured_outputs=StructuredOutputsParams(json=schema))
@@ -284,10 +286,10 @@ def main():
             for i, b in T.pop(c, {}).items():
                 try: q.append((c, i, pic(b)))
                 except Exception: pass
-            if len(q) >= 1500: flush()
-        flush(); th.join()
-        if todo: up(f"d29/{tag}_scores.json", json.dumps(SC).encode())
-    look(A.tag, items, SC, T, th, want)
+            if len(q) >= 2000: flush()
+        flush()
+        if todo: BG.append(bgp.submit(up, f"d29/{tag}_scores.json", json.dumps(SC).encode()))
+    parts = [items[k:k + A.chunk] for k in range(0, len(items), A.chunk)]
     # 2. cut out
     if not A.fake:
         tc.join(); BR, SP, SM = CUT["m"]; say("cutters ready")
@@ -312,6 +314,7 @@ def main():
         name = f"d29/{A.tag}_{(A.start + k) // A.chunk:03d}.zip"
         if name in done: continue
         if time.time() - T0 > A.minutes * 60: say("time up, run again"); break
+        kk_ = k // A.chunk; look(A.tag, sum(parts[kk_:kk_ + 2], []), SC, T, th, want)   # this part and the next one, so that its full pictures come down meanwhile
         cs = codes[k:k + A.chunk]; t = time.time(); G = {c: full.pop(c).result() for c in cs}; ta = time.time(); REF = {}
         for c in cs:
             G[c], r_ = G[c]
