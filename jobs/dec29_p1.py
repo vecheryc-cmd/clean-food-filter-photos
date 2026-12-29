@@ -13,7 +13,7 @@ P.add_argument("--list", required=True); P.add_argument("--tag", required=True);
 P.add_argument("--mode", default="full"); P.add_argument("--repo", default="DrNimbus/cff-photo-ai"); P.add_argument("--chunk", type=int, default=400)
 P.add_argument("--top", type=int, default=3); P.add_argument("--maxup", type=int, default=40); P.add_argument("--start", type=int, default=0); P.add_argument("--n", type=int, default=0)
 P.add_argument("--masks", action="store_true"); P.add_argument("--minutes", type=float, default=55); P.add_argument("--model", default="Qwen/Qwen3.6-35B-A3B-FP8"); P.add_argument("--workers", type=int, default=16)
-P.add_argument("--util", type=float, default=0.62); P.add_argument("--thumbs", default=""); P.add_argument("--scores", default=""); P.add_argument("--next", default=""); P.add_argument("--fake", action="store_true"); P.add_argument("--eager", action="store_true"); P.add_argument("--only", default=""); P.add_argument("--eye", default="")   # --eye: uploads a person chose or refused
+P.add_argument("--util", type=float, default=0.62); P.add_argument("--thumbs", default=""); P.add_argument("--scores", default=""); P.add_argument("--next", default=""); P.add_argument("--fake", action="store_true"); P.add_argument("--eager", action="store_true"); P.add_argument("--only", default=""); P.add_argument("--eye", default=""); P.add_argument("--keep", type=int, default=2)   # --eye: uploads a person chose or refused
 EYE = {"pref": {}, "bad": {}}   # --only: file with barcodes
 A = P.parse_args() if __name__ == "__main__" or "--list" in sys.argv else P.parse_args(["--list", "", "--tag", "", "--base", ""])
 OFF = "https://images.openfoodfacts.org/images/products/"
@@ -316,6 +316,37 @@ def main():
         def cutall(L):
             for d in L:
                 h, w = d["rgb"].shape[:2]; d["A"] = np.zeros((h, w), np.uint8); cv2.ellipse(d["A"], (w // 2, h // 2), (int(w * .4), int(h * .42)), 5, 0, 360, 255, -1); d["B"] = d["A"].copy()
+    waiting = []
+    def finish(name, cs, PK, REF, L, res, g_, c_, u_):
+        t3 = time.time(); R = list(zip(L, res)); t4 = time.time(); say(f"{name}: waited {t4 - t3:.0f}s for the pictures"); Q = []
+        for d, (s, out) in R:
+            for v, o, b, n in out: Q.append((d, v, o, b, n, Image.fromarray(s)))
+        ims = [Image.fromarray(x[2]) for x in Q]; a1 = quick([(im, q) for im in ims for q in PROBE1.values()], set(range(1, 2 * len(ims), 2))); best = {}
+        for z_, x in enumerate(Q):
+            d, n = x[0], x[4]; p = dict(cut=a1[2 * z_], score=a1[2 * z_ + 1]); w = weigh1(p, n); key = (d["c"], d["i"])
+            if key not in best or w > best[key][0]: best[key] = (w, z_, p)
+        t5 = time.time(); say(f"first look {len(Q)} in {t5 - t4:.0f}s"); B_ = list(best.values()); pr = []; own = []
+        for w, z_, p in B_:
+            c = Q[z_][0]["c"]
+            for k_, q_ in PROBE2(title(dict(prod[c], q=""))).items(): pr.append((ims[z_], q_)); own.append((p, k_))
+            if REF.get(c): pr.append(((REF[c], ims[z_]), SAMEQ)); own.append((p, "same"))
+        for (p, k_), v in zip(own, quick(pr)): p[k_] = v
+        say(f"second look {len(pr)} in {time.time() - t5:.0f}s"); t5 = time.time(); log = {c: dict(picks=PK[c], res=[]) for c in cs}
+        zb = io.BytesIO(); z = zipfile.ZipFile(zb, "w", zipfile.ZIP_STORED); by = {}
+        for w, z_, p in B_:
+            d, v, o, b, n, s = Q[z_]; n["pu"] = d["pu"]; n["up"] = d["up"]; fn = f"{d['c']}_{d['i']}_{v}"; w = weigh(p, n); log[d["c"]]["res"].append(dict(f=fn, id=d["i"], n=n, p=p, w=w, ok=w >= 3.0)); by[fn] = b
+        for c in cs: log[c]["res"].sort(key=lambda r: -r["w"])
+        for c in cs:
+            for r in (log[c]["res"] if A.masks else log[c]["res"][:A.keep]): z.writestr(f"out/{r['f']}.webp", by[r["f"]])
+        if A.masks:
+            for d, _ in R:
+                z.writestr(f"src/{d['c']}_{d['i']}.webp", enc(d["rgb"], 92))
+                for kk in "AB": z.writestr(f"src/{d['c']}_{d['i']}_{kk}.png", cv2.imencode(".png", d[kk])[1].tobytes())
+        z.writestr("log.json", json.dumps(log)); z.close(); BG.append(bgp.submit(up, name, zb.getvalue()))
+        say(name, len(cs), "products", len(L), "cutouts", len(Q), "pictures, ok for", sum(any(r["ok"] for r in log[c]["res"]) for c in cs), f"| get {g_:.0f}s cut {c_:.0f}s turns {u_:.0f}s wait {t4 - t3:.0f}s judge {t5 - t4:.0f}s zip {time.time() - t5:.0f}s")
+        if not A.fake:
+            BG[-1].result()
+            r = requests.head(hf_hub_url(A.repo, name, repo_type="dataset"), headers={"Authorization": f"Bearer {get_token()}"}, allow_redirects=False); print("SIGNED", r.headers.get("Location"), flush=True)
     for k in range(0, len(codes), A.chunk):
         name = f"d29/{A.tag}_{(A.start + k) // A.chunk:03d}.zip"
         if name in done: continue
@@ -340,35 +371,10 @@ def main():
             if e and e[0] == d["i"] and e[1]: d["up"] = e[1]
         say(f"turns {time.time() - t3:.0f}s, changed", sum(d["up"] != SC[d["c"]][d["i"]]["up"] for d in L)); t3b = time.time()
         for d in L: d["hand"] = SC[d["c"]][d["i"]]["hand"] != "none"
-        R = list(zip(L, procs.map(build, L, [d["up"] for d in L], chunksize=4))); t4 = time.time(); say(f"composed {t4 - t3:.0f}s"); Q = []
-        for d, (s, out) in R:
-            for v, o, b, n in out: Q.append((d, v, o, b, n, Image.fromarray(s)))
-        ims = [Image.fromarray(x[2]) for x in Q]; a1 = quick([(im, q) for im in ims for q in PROBE1.values()], set(range(1, 2 * len(ims), 2))); best = {}
-        for z_, x in enumerate(Q):
-            d, n = x[0], x[4]; p = dict(cut=a1[2 * z_], score=a1[2 * z_ + 1]); w = weigh1(p, n); key = (d["c"], d["i"])
-            if key not in best or w > best[key][0]: best[key] = (w, z_, p)
-        t5 = time.time(); say(f"first look {len(Q)} in {t5 - t4:.0f}s"); B_ = list(best.values()); pr = []; own = []
-        for w, z_, p in B_:
-            c = Q[z_][0]["c"]
-            for k_, q_ in PROBE2(title(dict(prod[c], q=""))).items(): pr.append((ims[z_], q_)); own.append((p, k_))
-            if REF.get(c): pr.append(((REF[c], ims[z_]), SAMEQ)); own.append((p, "same"))
-        for (p, k_), v in zip(own, quick(pr)): p[k_] = v
-        say(f"second look {len(pr)} in {time.time() - t5:.0f}s"); t5 = time.time(); log = {c: dict(picks=PK[c], res=[]) for c in cs}
-        zb = io.BytesIO(); z = zipfile.ZipFile(zb, "w", zipfile.ZIP_STORED); by = {}
-        for w, z_, p in B_:
-            d, v, o, b, n, s = Q[z_]; n["pu"] = d["pu"]; n["up"] = d["up"]; fn = f"{d['c']}_{d['i']}_{v}"; w = weigh(p, n); log[d["c"]]["res"].append(dict(f=fn, id=d["i"], n=n, p=p, w=w, ok=w >= 3.0)); by[fn] = b
-        for c in cs: log[c]["res"].sort(key=lambda r: -r["w"])
-        for c in cs:
-            for r in (log[c]["res"] if A.masks else log[c]["res"][:2]): z.writestr(f"out/{r['f']}.webp", by[r["f"]])
-        if A.masks:
-            for d, _ in R:
-                z.writestr(f"src/{d['c']}_{d['i']}.webp", enc(d["rgb"], 92))
-                for kk in "AB": z.writestr(f"src/{d['c']}_{d['i']}_{kk}.png", cv2.imencode(".png", d[kk])[1].tobytes())
-        z.writestr("log.json", json.dumps(log)); z.close(); BG.append(bgp.submit(up, name, zb.getvalue()))
-        say(name, len(cs), "products", len(L), "cutouts", len(Q), "pictures, ok for", sum(any(r["ok"] for r in log[c]["res"]) for c in cs), f"| get {t2 - t:.0f}s cut {t3 - t2:.0f}s compose {t4 - t3:.0f}s judge {t5 - t4:.0f}s zip {time.time() - t5:.0f}s")
-        if not A.fake:
-            BG[-1].result()
-            r = requests.head(hf_hub_url(A.repo, name, repo_type="dataset"), headers={"Authorization": f"Bearer {get_token()}"}, allow_redirects=False); print("SIGNED", r.headers.get("Location"), flush=True)
+        # the pictures are put together by the other processors while this one goes on: the next part is cut, then this one is judged
+        waiting.append((name, cs, PK, REF, L, procs.map(build, L, [d["up"] for d in L], chunksize=4), t2 - t, t3 - t2, time.time() - t3b + t3b - t3))
+        if len(waiting) > 1: finish(*waiting.pop(0))
+    while waiting: finish(*waiting.pop(0))
     if A.next:
         it = list(requests.get(A.next, timeout=90).json().items()); tg = A.next.split("/")[-1][:-5]; S2 = read_scores(tg); T2 = {}; t2 = threading.Thread(target=load_thumbs, args=(tg, it, S2, T2)); t2.start(); look(tg, it, S2, T2, t2, lambda cs: None)
     for f in BG: f.result()
