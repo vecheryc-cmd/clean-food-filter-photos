@@ -1,0 +1,258 @@
+# /// script
+# requires-python = ">=3.12,<3.13"
+# dependencies = ["vllm==0.36.0", "timm", "kornia", "einops", "opencv-contrib-python-headless", "numpy", "pillow", "requests", "huggingface_hub"]
+# ///
+"""Clean Food Filter, Dec 29 photo pass (P1): for each product look at EVERY upload on Open Food Facts, pick the best fronts, cut them out
+on white and judge the results. Qwen3.6-35B-A3B (Apache-2.0) looks and judges, BiRefNet (MIT) and SAM 2.1 (Apache-2.0) cut. Nothing is
+drawn. Output to the PRIVATE dataset: d29/<tag>_scores.json, d29/<tag>_<nnn>.zip (out/<code>_<n>.webp + log.json). Re-runs resume.
+--mode thumbs (cheap CPU machine) only downloads the small pictures into d29/thumbs_<tag>_<k>.zip."""
+import argparse, concurrent.futures as cf, io, json, os, re, sys, time, zipfile, threading
+P = argparse.ArgumentParser()
+P.add_argument("--list", required=True); P.add_argument("--tag", required=True); P.add_argument("--base", required=True)   # raw URL of the jobs folder
+P.add_argument("--mode", default="full"); P.add_argument("--repo", default="DrNimbus/cff-photo-ai"); P.add_argument("--chunk", type=int, default=400)
+P.add_argument("--top", type=int, default=3); P.add_argument("--maxup", type=int, default=40); P.add_argument("--start", type=int, default=0); P.add_argument("--n", type=int, default=0)
+P.add_argument("--masks", action="store_true"); P.add_argument("--minutes", type=float, default=55); P.add_argument("--model", default="Qwen/Qwen3.6-35B-A3B-FP8"); P.add_argument("--workers", type=int, default=6)
+P.add_argument("--util", type=float, default=0.62); P.add_argument("--only", default="")   # --only: file with barcodes
+A = P.parse_args() if __name__ == "__main__" or "--list" in sys.argv else P.parse_args(["--list", "", "--tag", "", "--base", ""])
+OFF = "https://images.openfoodfacts.org/images/products/"
+
+def folder(c):
+    if len(c) <= 8: return c
+    c = c.zfill(13); return f"{c[:3]}/{c[3:6]}/{c[6:9]}/{c[9:]}"
+loc = threading.local()
+def get(u, tries=4):
+    import requests
+    if not hasattr(loc, "s"): loc.s = requests.Session(); loc.s.headers["User-Agent"] = "CleanFoodFilter/1.0 (photo clean-up)"
+    for k in range(tries):
+        try:
+            r = loc.s.get(u, timeout=40)
+            if r.status_code == 200 and len(r.content) > 400: return r.content
+            if r.status_code in (403, 404, 410): return None
+        except Exception: pass
+        time.sleep(0.7 * 2 ** k)
+    return None
+def urls(code, p, id_):
+    """id 'cur' = the picture the app shows now; a number = an upload"""
+    if id_ == "cur": return p["img"], re.sub(r"\.\d+\.jpg$", ".full.jpg", p["img"])
+    b = f"{OFF}{p.get('dir') or folder(code)}/{id_}"; return b + ".400.jpg", b + ".jpg"
+def ids(p):
+    """uploads worth a look, newest first; the ones used as ingredients / nutrition / packaging pictures are left out"""
+    u = [x for x in p["u"] if x[0] not in p["o"] or x[0] in p["f"]]; u.sort(key=lambda x: (x[0] in p["f"], x[3], int(x[0])), reverse=True)
+    return [x[0] for x in u[:A.maxup]]
+def probe(code, p):
+    """products the export has no list for: uploads are numbered from 1"""
+    out = []; miss = 0
+    for k in range(1, 61):
+        d = get(urls(code, p, str(k))[0], 2)
+        if d: out.append((str(k), d)); miss = 0
+        else: miss += 1
+        if miss >= 4: break
+    return out
+def thumbs(code, p):
+    r = {}; d = get(p["img"])
+    if d: r["cur"] = d
+    L = ids(p)
+    if L:
+        for i in L:
+            d = get(urls(code, p, i)[0])
+            if d: r[i] = d
+    else: r.update(probe(code, p))
+    return code, r
+
+if A.mode == "thumbs":
+    from huggingface_hub import HfApi
+    import requests
+    api = HfApi(); have = set(api.list_repo_files(A.repo, repo_type="dataset")); items = list(requests.get(A.list, timeout=90).json().items())
+    T0 = time.time()
+    for s in range(0, len(items), A.chunk):
+        name = f"d29/thumbs_{A.tag}_{s // A.chunk:03d}.zip"
+        if name in have or (A.n and not A.start <= s // A.chunk < A.start + A.n): continue
+        if time.time() - T0 > A.minutes * 60: print("time up, run again", flush=True); break
+        b = io.BytesIO(); n = 0
+        with zipfile.ZipFile(b, "w", zipfile.ZIP_STORED) as z, cf.ThreadPoolExecutor(A.workers) as ex:
+            for c, r in ex.map(lambda kv: thumbs(*kv), items[s:s + A.chunk]):
+                for i, d in r.items(): z.writestr(f"{c}/{i}.jpg", d); n += 1
+        api.upload_file(path_or_fileobj=b.getvalue(), path_in_repo=name, repo_id=A.repo, repo_type="dataset", commit_message=name); print(name, n, "pictures", f"{time.time() - T0:.0f}s", flush=True)
+    print("ALL DONE", flush=True); sys.exit(0)
+
+SCORE = """You choose photos for a supermarket's online catalogue. The product is: {name}.
+Look at this photo of it and answer with JSON only.
+view: "front" (the main panel with brand and product name faces the camera), "back", "side", "top" (lid or top seen from above), "label" (close-up of ingredients, nutrition or a barcode), "food" (the food without its package) or "none".
+match: "yes" if brand and product (flavour, variety) on the package fit the product above, "no" if it is clearly another product, "unsure" if it cannot be read.
+whole: true only if the entire package is inside the picture; false if any part of it runs out of the picture.
+hand: "none", "touching" (a hand or finger holds or touches the package at its edge) or "covering" (fingers lie over the front of the package).
+up: the direction in which the TOP of the printed brand letters points in this picture: "up" (readable as it is), "down" (upside down), "left", "right".
+bg: "white" (studio shot on plain white), "plain" (one calm surface) or "clutter".
+others: true if other products or objects touch or cover the package.
+lang: main language on the front: "en", "fr", "es", "other".
+q: 1 to 10, how good this photo is as the source for a clean catalogue picture (straight-on view, sharp, evenly lit, whole front readable, no glare).
+box: [x1, y1, x2, y2] of the whole package, 0 to 1000."""
+JUDGE = """Picture 1 is a shopper's photo of a grocery product. Picture 2 is the cut-out made from it for a supermarket's online catalogue, on pure white. The product is: {name}.
+Be a strict photo editor and judge picture 2. Answer with JSON only.
+hand: true if any part of a hand, finger, thumb, nail or skin can be seen in picture 2.
+background: true if any table, counter, shelf, cloth, wall, shadow patch or other object is left around the product in picture 2.
+missing: "none" if the whole package is there, "small" if a sliver, corner or edge is missing, "large" if a clear part of the package (top, bottom, lid, cap, side, a bite where fingers were) is missing or cut off.
+edge: "clean", "rough" (slightly uneven) or "ragged" (jagged, torn, melted-looking outline).
+up: direction in which the TOP of the brand letters points in picture 2: "up", "down", "left" or "right".
+tilt: true if the package leans visibly.
+blur: true if the brand and product name are blurry or hard to read.
+glare: true if glare or a dark shadow hides part of the front.
+front: true if the main front panel is what picture 2 shows.
+match: "yes" if it is the product above, "no" if it is clearly another product, "unsure" if it cannot be read.
+pro: 1 to 5: 5 = could be the maker's own studio picture, 4 = looks professional in a shop app, 3 = usable but amateur, 2 = poor, 1 = unusable.
+why: at most 8 words."""
+def S(props): return dict(type="object", properties=props, required=list(props), additionalProperties=False)
+def E(*v): return dict(type="string", enum=list(v))
+BOOL = dict(type="boolean")
+SCHEMA_S = S(dict(view=E("front", "back", "side", "top", "label", "food", "none"), match=E("yes", "no", "unsure"), whole=BOOL, hand=E("none", "touching", "covering"), up=E("up", "down", "left", "right"),
+                  bg=E("white", "plain", "clutter"), others=BOOL, lang=E("en", "fr", "es", "other"), q=dict(type="integer", minimum=1, maximum=10),
+                  box=dict(type="array", items=dict(type="integer", minimum=0, maximum=1000), minItems=4, maxItems=4)))
+SCHEMA_J = S(dict(hand=BOOL, background=BOOL, missing=E("none", "small", "large"), edge=E("clean", "rough", "ragged"), up=E("up", "down", "left", "right"), tilt=BOOL, blur=BOOL, glare=BOOL, front=BOOL,
+                  match=E("yes", "no", "unsure"), pro=dict(type="integer", minimum=1, maximum=5), why=dict(type="string", maxLength=70)))
+def rank(p, sc, dims):
+    """best uploads first. sc: {id: score}; dims: {id: (w, h, t)}"""
+    ts = sorted(d[2] for d in dims.values() if d[2]); L = []
+    for i, s in sc.items():
+        if not s or s["view"] in ("back", "side", "label", "food", "none") or s["match"] == "no": continue
+        v = s["q"] + (3 if s["whole"] else -1) + {"none": 4, "touching": -2, "covering": -7}[s["hand"]] + {"white": 2, "plain": .8, "clutter": 0}[s["bg"]] - (2 if s["others"] else 0) \
+            + (1 if s["lang"] == "en" else -.5) - (1 if s["match"] == "unsure" else 0) - (3 if s["view"] == "top" else 0) - (.5 if s["up"] in ("left", "right") else 0)
+        w, h, t = dims.get(i, (0, 0, 0))
+        if w: v += -3 if max(w, h) < 500 else -1 if max(w, h) < 900 else 0
+        if t and len(ts) > 1: v += 1.2 * ts.index(t) / (len(ts) - 1)
+        if i in p["f"]: v += .5
+        if i == "cur": v -= .4
+        L.append((round(v, 2), i))
+    return sorted(L, reverse=True)
+def good(j): return j and not j["hand"] and not j["background"] and j["missing"] != "large" and j["edge"] != "ragged" and j["up"] == "up" and not j["blur"] and j["front"] and j["match"] != "no" and j["pro"] >= 4
+def worth(j):
+    if not j: return -9
+    return j["pro"] - 3 * j["hand"] - 2 * j["background"] - {"none": 0, "small": .4, "large": 3}[j["missing"]] - {"clean": 0, "rough": .4, "ragged": 2}[j["edge"]] - 3 * (j["up"] != "up") - .3 * j["tilt"] - 1.5 * j["blur"] - .5 * j["glare"] - 2 * (not j["front"]) - {"yes": 0, "unsure": .5, "no": 5}[j["match"]]
+
+def main():
+    import numpy as np, cv2, requests, torch
+    from PIL import Image, ImageOps
+    from huggingface_hub import HfApi, hf_hub_download, hf_hub_url, get_token
+    os.environ.setdefault("VLLM_WORKER_MULTIPROCESSING_METHOD", "spawn")
+    open("dec29_compose.py", "w").write(requests.get(A.base + "/dec29_compose.py", timeout=60).text); sys.path.insert(0, os.getcwd()); import dec29_compose as D
+    T0 = time.time(); say = lambda *a: print(f"[{time.time() - T0:.0f}s]", *a, flush=True)
+    api = HfApi(); have = set(api.list_repo_files(A.repo, repo_type="dataset")); items = list(requests.get(A.list, timeout=90).json().items())
+    if A.only: w = set(requests.get(A.only, timeout=60).text.split()); items = [x for x in items if x[0] in w]
+    if A.n: items = items[A.start:A.start + A.n]
+    prod = dict(items); say(len(items), "products"); up = lambda path, data: [api.upload_file(path_or_fileobj=data, path_in_repo=path, repo_id=A.repo, repo_type="dataset", commit_message=path)]
+    # small pictures: from the thumbs zips when they exist, else downloaded now
+    T = {}; tz = sorted(f for f in have if re.fullmatch(rf"d29/thumbs_{re.escape(A.tag)}_\d+\.zip", f)); ex = cf.ThreadPoolExecutor(A.workers)
+    def load_thumbs():
+        for f in tz:
+            z = zipfile.ZipFile(hf_hub_download(A.repo, f, repo_type="dataset"))
+            for n in z.namelist():
+                c, i = n[:-4].split("/")
+                if c in prod: T.setdefault(c, {})[i] = z.read(n)
+        for c, r in ex.map(lambda kv: thumbs(*kv), [kv for kv in items if kv[0] not in T]): T[c] = r
+    th = threading.Thread(target=load_thumbs); th.start()
+    from vllm import LLM, SamplingParams
+    from vllm.sampling_params import StructuredOutputsParams
+    llm = LLM(model=A.model, max_model_len=4096, gpu_memory_utilization=A.util, limit_mm_per_prompt={"image": 2, "video": 0}, max_num_seqs=256, enable_prefix_caching=True, mm_processor_cache_gb=0, seed=1)
+    say("model ready")
+    def ask(prompts, schema, maxtok):
+        sp = SamplingParams(temperature=0, max_tokens=maxtok, structured_outputs=StructuredOutputsParams(json=schema))
+        ms = [[{"role": "user", "content": [{"type": "image_pil", "image_pil": im} for im in ims] + [{"type": "text", "text": t}]}] for ims, t in prompts]; r = []
+        for o in llm.chat(ms, sp, use_tqdm=False, chat_template_kwargs={"enable_thinking": False}):
+            try: r.append(json.loads(o.outputs[0].text))
+            except Exception: r.append(None)
+        return r
+    pic = lambda b: Image.open(io.BytesIO(b)).convert("RGB")
+    title = lambda p: ((p["b"] + " ") if p["b"] and p["b"].lower() not in p["n"].lower() else "") + p["n"] + (f" ({p['q']})" if p.get("q") else "")
+    # 1. look at every upload
+    sf = f"d29/{A.tag}_scores.json"; SC = json.loads(open(hf_hub_download(A.repo, sf, repo_type="dataset")).read()) if sf in have else {}; full = {}; pool = cf.ThreadPoolExecutor(A.workers)
+    def big(c, i):
+        p = prod[c]; s, l = urls(c, p, i); return get(l) or (get(l.replace(".jpg", ".full.jpg")) if i != "cur" else None) or get(s)
+    done = {f for f in have if re.fullmatch(rf"d29/{re.escape(A.tag)}_\d+\.zip", f)}
+    def picks(c):
+        p = prod[c]; dims = {x[0]: (x[1], x[2], x[3]) for x in p["u"]}; return rank(p, SC.get(c, {}), dims)[:A.top]
+    def want(cs):
+        for c in cs:
+            for v, i in picks(c): full[(c, i)] = pool.submit(big, c, i)
+    codes = [c for c, _ in items]; todo = [c for c in codes if c not in SC]; q = []; nimg = 0; t1 = time.time()
+    want([c for k in range(0, len(codes), A.chunk) if f"d29/{A.tag}_{(A.start + k) // A.chunk:03d}.zip" not in done for c in codes[k:k + A.chunk] if c in SC])
+    def flush():
+        nonlocal q, nimg
+        if not q: return
+        r = ask([([im], SCORE.format(name=title(prod[c]))) for c, i, im in q], SCHEMA_S, 160)
+        for (c, i, _), s in zip(q, r): SC.setdefault(c, {})[i] = s
+        nimg += len(q); cs = list(dict.fromkeys(c for c, _, _ in q)); q = []; want(cs); say("looked at", nimg, "pictures,", f"{nimg / (time.time() - t1):.1f}/s")
+    for c in todo:
+        while c not in T and th.is_alive(): time.sleep(.2)
+        SC.setdefault(c, {})
+        for i, b in T.pop(c, {}).items():
+            try: q.append((c, i, pic(b)))
+            except Exception: pass
+        if len(q) >= 1500: flush()
+    flush(); th.join()
+    if todo: up(sf, json.dumps(SC).encode())
+    # 2. cut out
+    from transformers import AutoModelForImageSegmentation, Sam2Processor, Sam2Model
+    BR = AutoModelForImageSegmentation.from_pretrained("ZhengPeng7/BiRefNet", trust_remote_code=True).to("cuda").eval().half()
+    SP = Sam2Processor.from_pretrained("facebook/sam2.1-hiera-large"); SM = Sam2Model.from_pretrained("facebook/sam2.1-hiera-large", dtype=torch.bfloat16).to("cuda").eval(); say("cutters ready")
+    MEAN = torch.tensor([0.485, 0.456, 0.406], device="cuda").view(1, 3, 1, 1); STD = torch.tensor([0.229, 0.224, 0.225], device="cuda").view(1, 3, 1, 1)
+    def crop(c, i):
+        """the package and a little around it, 1400 px at most"""
+        b = full[(c, i)].result()
+        if not b: return None
+        im = Image.open(io.BytesIO(b)); im.draft("RGB", (2400, 2400)); im = ImageOps.exif_transpose(im).convert("RGB"); W, H = im.size; x0, y0, x1, y1 = [v / 1000 for v in SC[c][i]["box"]]
+        if (x1 - x0) * (y1 - y0) < .02: x0, y0, x1, y1 = 0, 0, 1, 1
+        mx, my = .1 * (x1 - x0), .1 * (y1 - y0); B = [max(0, x0 - mx), max(0, y0 - my), min(1, x1 + mx), min(1, y1 + my)]; R = im.crop((int(B[0] * W), int(B[1] * H), int(B[2] * W), int(B[3] * H)))
+        px = max((x1 - x0) * W, (y1 - y0) * H); R.thumbnail((1400, 1400), Image.LANCZOS)
+        w, h = B[2] - B[0], B[3] - B[1]; box = [(x0 - B[0]) / w * R.width, (y0 - B[1]) / h * R.height, (x1 - B[0]) / w * R.width, (y1 - B[1]) / h * R.height]
+        return dict(c=c, i=i, rgb=np.ascontiguousarray(np.asarray(R)), box=box, px=px, sides=[B[0] <= .002, B[1] <= .002, B[2] >= .998, B[3] >= .998])
+    @torch.inference_mode()
+    def birefnet(L, bs=12):
+        for k in range(0, len(L), bs):
+            g = L[k:k + bs]; x = torch.stack([torch.from_numpy(cv2.resize(d["rgb"], (1024, 1024), interpolation=cv2.INTER_AREA)) for d in g]).to("cuda").permute(0, 3, 1, 2).float() / 255
+            o = BR(((x - MEAN) / STD).half())[-1].sigmoid().float()[:, 0].cpu().numpy()
+            for d, m in zip(g, o): d["A"] = cv2.resize(m, (d["rgb"].shape[1], d["rgb"].shape[0]), interpolation=cv2.INTER_LINEAR)
+    @torch.inference_mode()
+    def sam(L, bs=8):
+        for k in range(0, len(L), bs):
+            g = L[k:k + bs]; x = SP(images=[Image.fromarray(d["rgb"]) for d in g], input_boxes=[[d["box"]] for d in g], return_tensors="pt").to("cuda")
+            o = SM(pixel_values=x["pixel_values"].to(torch.bfloat16), input_boxes=x["input_boxes"], multimask_output=True); ms = SP.post_process_masks(o.pred_masks.float().cpu(), x["original_sizes"].cpu(), binarize=False)
+            for d, m, s in zip(g, ms, o.iou_scores.float().cpu().numpy()):
+                m = m[0].numpy(); x0, y0, x1, y1 = [int(round(v)) for v in d["box"]]; sc = [float(s[0][j]) + .8 * float((m[j][y0:y1, x0:x1] > 0).mean()) for j in range(len(m))]; j = int(np.argmax(sc)); d["B"] = 1 / (1 + np.exp(-np.clip(m[j], -20, 20))).astype(np.float32)
+    def build(d):
+        """two outlines -> one or two finished pictures"""
+        out = []; H, W = d["rgb"].shape[:2]; a, b = d["A"], d["B"]; ma, mb = a > .5, b > .5; iou = (ma & mb).sum() / max(1, (ma | mb).sum()); up_ = SC[d["c"]][d["i"]]["up"]
+        V = [("AB", np.clip((a + b) / 2, 0, 1))] if iou > .965 else [("A", a), ("B", b)]
+        for k, m in V:
+            n = dict(iou=round(float(iou), 3), px=int(d["px"]), k=k); mm = m > .5; e = [mm[:, :2].any(1).mean(), mm[:2].any(0).mean(), mm[:, -2:].any(1).mean(), mm[-2:].any(0).mean()]; n["cut"] = [round(float(v), 2) if s else 0 for v, s in zip(e, d["sides"])]
+            try: o = D.compose(d["rgb"], m, up_, note=n)
+            except Exception as x: o = None; n["err"] = repr(x)[:80]
+            if o is not None: out.append((k, o, n, m))
+        return d, out
+    cpu = cf.ThreadPoolExecutor(max(4, (os.cpu_count() or 4) - 2)); enc = lambda o, q=90: (lambda f: (Image.fromarray(o).save(f, "WEBP", quality=q, method=4), f.getvalue())[1])(io.BytesIO())
+    for k in range(0, len(codes), A.chunk):
+        name = f"d29/{A.tag}_{(A.start + k) // A.chunk:03d}.zip"
+        if name in done: continue
+        if time.time() - T0 > A.minutes * 60: say("time up, run again"); break
+        cs = codes[k:k + A.chunk]; t = time.time(); L = [d for d in cpu.map(lambda ci: crop(*ci), [(c, i) for c in cs for _, i in picks(c)]) if d]; t2 = time.time()
+        birefnet(L); sam(L); t3 = time.time(); R = list(cpu.map(build, L)); t4 = time.time(); Q = []
+        for d, out in R:
+            u = {"left": 3, "right": 1, "down": 2}.get(SC[d["c"]][d["i"]]["up"], 0); s = Image.fromarray(np.ascontiguousarray(np.rot90(d["rgb"], u))); s.thumbnail((448, 448)); 
+            for v, o, n, m in out: Q.append((d, v, o, n, m, s))
+        J = ask([([s, Image.fromarray(o).resize((640, 640), Image.LANCZOS)], JUDGE.format(name=title(prod[d["c"]]))) for d, v, o, n, m, s in Q], SCHEMA_J, 170); t5 = time.time(); log = {c: dict(picks=picks(c), res=[]) for c in cs}
+        zb = io.BytesIO(); z = zipfile.ZipFile(zb, "w", zipfile.ZIP_STORED); by = {}
+        for (d, v, o, n, m, s), j in zip(Q, J):
+            fn = f"{d['c']}_{d['i']}_{v}"; log[d["c"]]["res"].append(dict(f=fn, id=d["i"], n=n, j=j, w=round(worth(j), 2), ok=bool(good(j)))); by[fn] = (o, d, m)
+        for c in cs: log[c]["res"].sort(key=lambda r: -r["w"])
+        keep = [r["f"] for c in cs for r in (log[c]["res"] if A.masks else log[c]["res"][:2])]
+        for fn, b in zip(keep, cpu.map(lambda f: enc(by[f][0]), keep)): z.writestr(f"out/{fn}.webp", b)
+        if A.masks:
+            for d, out in R:
+                z.writestr(f"src/{d['c']}_{d['i']}.webp", enc(d["rgb"], 92))
+                for kk in "AB": z.writestr(f"src/{d['c']}_{d['i']}_{kk}.png", cv2.imencode(".png", (d[kk] * 255).astype(np.uint8))[1].tobytes())
+        z.writestr("log.json", json.dumps(log)); z.close(); up(name, zb.getvalue())
+        for c in cs:
+            for _, i in picks(c): full.pop((c, i), None)
+        say(name, len(cs), "products", len(L), "cutouts", len(Q), "pictures, ok for", sum(any(r["ok"] for r in log[c]["res"]) for c in cs), f"| download+crop {t2 - t:.0f}s cut {t3 - t2:.0f}s compose {t4 - t3:.0f}s judge {t5 - t4:.0f}s zip {time.time() - t5:.0f}s")
+        if A.masks or len(codes) <= 100:
+            r = requests.head(hf_hub_url(A.repo, name, repo_type="dataset"), headers={"Authorization": f"Bearer {get_token()}"}, allow_redirects=False); print("SIGNED", r.headers.get("Location"), flush=True)
+    say("ALL DONE"); os._exit(0)
+if __name__ == "__main__": main()

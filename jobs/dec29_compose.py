@@ -15,7 +15,7 @@ def clean_mask(a, keep=0.12):
     h, w = a.shape; L = max(h, w); b = fill(main_part(a > 0.5, keep))
     k = max(1, int(L * 0.004)); e = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * k + 1, 2 * k + 1))
     b = cv2.morphologyEx(b.astype(np.uint8), cv2.MORPH_OPEN, e); b = cv2.morphologyEx(b, cv2.MORPH_CLOSE, e); b = main_part(b, keep)
-    s = L * 0.0022; g = cv2.GaussianBlur(b.astype(np.float32), (0, 0), max(0.8, s))
+    s = L * 0.003; g = cv2.GaussianBlur(b.astype(np.float32), (0, 0), max(0.8, s))
     # 0.62: the outline sits a touch inside, so no line of background is left around the product
     return np.clip((g - 0.42) / 0.40, 0, 1) if s > 0.8 else np.clip((g - 0.35) / 0.5, 0, 1)
 def bbox(m):
