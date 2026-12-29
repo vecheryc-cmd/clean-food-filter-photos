@@ -13,7 +13,8 @@ P.add_argument("--list", required=True); P.add_argument("--tag", required=True);
 P.add_argument("--mode", default="full"); P.add_argument("--repo", default="DrNimbus/cff-photo-ai"); P.add_argument("--chunk", type=int, default=400)
 P.add_argument("--top", type=int, default=3); P.add_argument("--maxup", type=int, default=40); P.add_argument("--start", type=int, default=0); P.add_argument("--n", type=int, default=0)
 P.add_argument("--masks", action="store_true"); P.add_argument("--minutes", type=float, default=55); P.add_argument("--model", default="Qwen/Qwen3.6-35B-A3B-FP8"); P.add_argument("--workers", type=int, default=16)
-P.add_argument("--util", type=float, default=0.62); P.add_argument("--thumbs", default=""); P.add_argument("--scores", default=""); P.add_argument("--next", default=""); P.add_argument("--fake", action="store_true"); P.add_argument("--eager", action="store_true"); P.add_argument("--only", default="")   # --only: file with barcodes
+P.add_argument("--util", type=float, default=0.62); P.add_argument("--thumbs", default=""); P.add_argument("--scores", default=""); P.add_argument("--next", default=""); P.add_argument("--fake", action="store_true"); P.add_argument("--eager", action="store_true"); P.add_argument("--only", default=""); P.add_argument("--eye", default="")   # --eye: uploads a person chose or refused
+EYE = {"pref": {}, "bad": {}}   # --only: file with barcodes
 A = P.parse_args() if __name__ == "__main__" or "--list" in sys.argv else P.parse_args(["--list", "", "--tag", "", "--base", ""])
 OFF = "https://images.openfoodfacts.org/images/products/"
 S3 = "https://openfoodfacts-images.s3.eu-west-3.amazonaws.com/data/"   # Open Food Facts' own copy for bulk use (AWS open data)
@@ -136,10 +137,13 @@ SCHEMA_S = S(dict(view=E("front", "back", "side", "top", "label", "food", "none"
                   box=dict(type="array", items=dict(type="integer", minimum=0, maximum=1000), minItems=4, maxItems=4)))
 SCHEMA_J = S(dict(hand=BOOL, background=BOOL, missing=E("none", "small", "large"), edge=E("clean", "rough", "ragged"), up=E("up", "down", "left", "right"), tilt=BOOL, blur=BOOL, glare=BOOL, front=BOOL,
                   match=E("yes", "no", "unsure"), pro=dict(type="integer", minimum=1, maximum=5), why=dict(type="string", maxLength=70)))
-def rank(p, sc, dims):
+def rank(p, sc, dims, c=""):
     """best uploads first. sc: {id: score}; dims: {id: (w, h, t)}"""
     ts = sorted(d[2] for d in dims.values() if d[2]); L = []
+    pf = EYE["pref"].get(c); no = EYE["bad"].get(c, [])
     for i, s in sc.items():
+        if i in no or not s: continue
+        if pf and pf[0] == i: s = {**s, "view": "front", "match": "yes"}
         if not s or s["view"] in ("back", "side", "label", "food", "none") or s["match"] == "no": continue
         v = s["q"] + (3 if s["whole"] else -1) + {"none": 4, "touching": -2, "covering": -7}[s["hand"]] + {"white": 2, "plain": .8, "clutter": 0}[s["bg"]] - (2 if s["others"] else 0) \
             + (1 if s["lang"] == "en" else -.5) - (1 if s["match"] == "unsure" else 0) - (3 if s["view"] == "top" else 0) - (.5 if s["up"] in ("left", "right") else 0)
@@ -148,6 +152,7 @@ def rank(p, sc, dims):
         if t and len(ts) > 1: v += 1.2 * ts.index(t) / (len(ts) - 1)
         if i in p["f"]: v += .5
         if i == "cur": v -= .4
+        if pf and pf[0] == i: v += 4   # seen by a person: a hand-free, tidy front
         L.append((round(v, 2), i))
     return sorted(L, reverse=True)
 def good(j): return j and not j["hand"] and not j["background"] and j["missing"] != "large" and j["edge"] != "ragged" and j["up"] == "up" and not j["blur"] and j["front"] and j["match"] != "no" and j["pro"] >= 4
@@ -202,6 +207,7 @@ def main():
     api = HfApi(); have = set(api.list_repo_files(A.repo, repo_type="dataset")); items = list(requests.get(A.list, timeout=90).json().items())
     if A.only: w = set(requests.get(A.only, timeout=60).text.split()); items = [x for x in items if x[0] in w]
     if A.n: items = items[A.start:A.start + A.n]
+    if A.eye: EYE.update(requests.get(A.eye, timeout=60).json())
     prod = dict(items); say(len(items), "products"); up = lambda path, data: [api.upload_file(path_or_fileobj=data, path_in_repo=path, repo_id=A.repo, repo_type="dataset", commit_message=path)]
     # small pictures: from the thumbs zips when they exist, else downloaded now
     ex = cf.ThreadPoolExecutor(A.workers)
@@ -258,7 +264,7 @@ def main():
     full = {}; pool = cf.ThreadPoolExecutor(A.workers)
     def fulls(c):
         """the best uploads at full size: from the bulk copy; the site itself (slow) only when the bulk copy has none of them"""
-        p = prod[c]; dims = {x[0]: (x[1], x[2], x[3]) for x in p["u"]}; R = rank(p, SC.get(c, {}), dims); out = []
+        p = prod[c]; dims = {x[0]: (x[1], x[2], x[3]) for x in p["u"]}; R = rank(p, SC.get(c, {}), dims, c); out = []
         for v, i in R[:A.top + 4]:
             if len(out) >= A.top: break
             b = bulk(urls(c, p, i)[1])
@@ -330,6 +336,8 @@ def main():
         pu = quick(Z)
         for n, d in enumerate(L):
             p = pu[4 * n:4 * n + 4]; g = UPS.index(SC[d["c"]][d["i"]]["up"]); b = int(np.argmax(p)); d["up"] = UPS[b if p[b] - p[g] > .12 else g]; d["pu"] = p
+            e = EYE["pref"].get(d["c"])
+            if e and e[0] == d["i"] and e[1]: d["up"] = e[1]
         say(f"turns {time.time() - t3:.0f}s, changed", sum(d["up"] != SC[d["c"]][d["i"]]["up"] for d in L)); t3b = time.time()
         for d in L: d["hand"] = SC[d["c"]][d["i"]]["hand"] != "none"
         R = list(zip(L, procs.map(build, L, [d["up"] for d in L], chunksize=4))); t4 = time.time(); say(f"composed {t4 - t3:.0f}s"); Q = []
