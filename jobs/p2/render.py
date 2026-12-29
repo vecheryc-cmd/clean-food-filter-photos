@@ -35,9 +35,9 @@ def main():
             if src in have or time.time() - T0 > A.wait * 60: break
             time.sleep(30)
         if nm + ".tar" in have or src not in have: print("skip", nm, src in have, flush=True); continue
-        t = time.time(); T = tarfile.open(hf_hub_download(A.repo, src, repo_type="dataset", token=os.environ["HF_TOKEN"])); names = T.getnames()[:A.limit or None]; rows = []; out = tarfile.open("/tmp/c.tar", "w"); fut = []
+        t = time.time(); T = tarfile.open(hf_hub_download(A.repo, src, repo_type="dataset", token=os.environ["HF_TOKEN"])); NN = T.getnames(); by = {}; [by.setdefault(n.split(".")[0], []).append(n) for n in NN]; names = list(by)[:A.limit or None]; rows = []; out = tarfile.open("/tmp/c.tar", "w"); fut = []
         for j in range(0, len(names), 64):
-            B = [(n[:-4], G[n[:-4]], T.extractfile(n).read()) for n in names[j:j + 64] if n[:-4] in G]; S = list(pool.map(hires.stage1, B)); good = [s for s in S if s[1] is not None]; rows += [dict(c=s[0], fail=s[2]) for s in S if s[1] is None]; PR = []
+            B = [(n, G[n], [T.extractfile(q).read() for q in by[n]]) for n in names[j:j + 64] if n in G]; S = list(pool.map(hires.stage1, B)); good = [s for s in S if s[1] is not None]; rows += [dict(c=s[0], fail=s[2]) for s in S if s[1] is None]; PR = []
             for k in range(0, len(good), 4): PR += prob([g[1][0] for g in good[k:k + 4]]) if BR is not None else [None] * len(good[k:k + 4])
             fut += [pool.submit(hires.stage3, (g[0], g[1][0], g[1][1], p, g[2])) for g, p in zip(good, PR)]
             while fut and (len(fut) > 128 or j + 64 >= len(names)):

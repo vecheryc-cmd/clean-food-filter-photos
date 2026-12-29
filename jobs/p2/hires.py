@@ -50,9 +50,16 @@ def cand_boxes(m,n):
 
 def stage1(a):
     """400 px picture + original -> (original warped onto a 1000 px canvas, old outline there) or a reason"""
-    c,cb,ob=a
+    c,cb,obs=a; best=(c,None,'no original')
+    for ob in obs:
+        r=stage1b(c,cb,ob)
+        if r[1] is not None: return r
+        best=r
+    return best
+def stage1b(c,cb,ob):
     try:
         C=cv2.imdecode(np.frombuffer(cb,np.uint8),1); O=cv2.imdecode(np.frombuffer(ob,np.uint8),1); r=register(C,O)
+        if r is not None and round(r[4]/90)%4: O=np.ascontiguousarray(np.rot90(O,round(r[4]/90)%4 if False else (-round(r[4]/90))%4)); r=register(C,O)
         if r is None: return c,None,'no match'
         M,inl,nm,s,rot=r
         if inl<25 or inl<.6*nm or abs(rot)>.6: return c,None,f'match {inl}/{nm} rot {rot:.1f}'

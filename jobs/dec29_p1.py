@@ -154,12 +154,16 @@ def main():
     # small pictures: from the thumbs zips when they exist, else downloaded now
     T = {}; tz = sorted(f for f in have if re.fullmatch(rf"d29/thumbs_{re.escape(A.tag)}_\d+\.zip", f)); ex = cf.ThreadPoolExecutor(A.workers)
     def load_thumbs():
+        need = {c for c in prod if c not in SC0}
+        if not need: return
         for f in tz:
-            z = zipfile.ZipFile(hf_hub_download(A.repo, f, repo_type="dataset"))
+            z = zipfile.ZipFile(hf_hub_download(A.repo, f, repo_type="dataset")); t = {}
             for n in z.namelist():
                 c, i = n[:-4].split("/")
-                if c in prod: T.setdefault(c, {})[i] = z.read(n)
-        for c, r in ex.map(lambda kv: thumbs(*kv), [kv for kv in items if kv[0] not in T]): T[c] = r
+                if c in need: t.setdefault(c, {})[i] = z.read(n)
+            T.update(t)   # whole products only: the reader takes a product as soon as it is here
+        for c, r in ex.map(lambda kv: thumbs(*kv), [kv for kv in items if kv[0] in need and kv[0] not in T]): T[c] = r
+    sf = f"d29/{A.tag}_scores.json"; SC0 = json.loads(open(hf_hub_download(A.repo, sf, repo_type="dataset")).read()) if sf in have else {}
     th = threading.Thread(target=load_thumbs); th.start()
     import tarfile; fc = os.path.expanduser("~/.cache"); ft = "d29/flashinfer_cache.tar"   # compiled kernels from an earlier run: 90 s less at the start
     if ft in have: tarfile.open(hf_hub_download(A.repo, ft, repo_type="dataset")).extractall(fc, filter="data"); say("kernels restored")
@@ -184,7 +188,7 @@ def main():
     if ft not in have and os.path.isdir(fc + "/flashinfer"):
         b = io.BytesIO(); t = tarfile.open(fileobj=b, mode="w"); t.add(fc + "/flashinfer", "flashinfer"); t.close(); up(ft, b.getvalue())
     # 1. look at every upload
-    sf = f"d29/{A.tag}_scores.json"; SC = json.loads(open(hf_hub_download(A.repo, sf, repo_type="dataset")).read()) if sf in have else {}; full = {}; pool = cf.ThreadPoolExecutor(A.workers)
+    SC = SC0; full = {}; pool = cf.ThreadPoolExecutor(A.workers)
     def big(c, i):
         p = prod[c]; s, l = urls(c, p, i); return get(l, 3) or get(s, 3)
     done = {f for f in have if re.fullmatch(rf"d29/{re.escape(A.tag)}_\d+\.zip", f)}
