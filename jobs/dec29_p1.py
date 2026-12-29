@@ -287,33 +287,29 @@ def main():
     if not A.fake:
         tc.join(); BR, SP, SM = CUT["m"]; say("cutters ready")
         MEAN = torch.tensor([0.485, 0.456, 0.406], device="cuda").view(1, 3, 1, 1); STD = torch.tensor([0.229, 0.224, 0.225], device="cuda").view(1, 3, 1, 1)
+        import torch.nn.functional as TF
         @torch.inference_mode()
-        def birefnet(L, bs=12):
+        def cutall(L, bs=12):
+            """both outlines on the GPU: BiRefNet (A) and SAM 2.1 prompted with the package's box (B)"""
             for k in range(0, len(L), bs):
-                g = L[k:k + bs]; x = torch.stack([torch.from_numpy(cv2.resize(d["rgb"], (1024, 1024), interpolation=cv2.INTER_AREA)) for d in g]).to("cuda").permute(0, 3, 1, 2).float() / 255
-                o = BR(((x - MEAN) / STD).half())[-1].sigmoid().float()[:, 0].cpu().numpy()
-                for d, m in zip(g, o): d["A"] = cv2.resize(m, (d["rgb"].shape[1], d["rgb"].shape[0]), interpolation=cv2.INTER_LINEAR)
-        @torch.inference_mode()
-        def sam(L, bs=8):
-            for k in range(0, len(L), bs):
-                g = L[k:k + bs]; x = SP(images=[Image.fromarray(d["rgb"]) for d in g], input_boxes=[[d["box"]] for d in g], return_tensors="pt").to("cuda")
-                o = SM(pixel_values=x["pixel_values"].to(torch.bfloat16), input_boxes=x["input_boxes"], multimask_output=True); ms = SP.post_process_masks(o.pred_masks.float().cpu(), x["original_sizes"].cpu(), binarize=False)
-                for d, m, s in zip(g, ms, o.iou_scores.float().cpu().numpy()):
-                    m = m[0].numpy(); x0, y0, x1, y1 = [int(round(v)) for v in d["box"]]; sc = [float(s[0][j]) + .8 * float((m[j][y0:y1, x0:x1] > 0).mean()) for j in range(len(m))]; j = int(np.argmax(sc)); d["B"] = 1 / (1 + np.exp(-np.clip(m[j], -20, 20))).astype(np.float32)
+                g = L[k:k + bs]; x = torch.cat([TF.interpolate(torch.from_numpy(d["rgb"]).to("cuda").permute(2, 0, 1)[None].float() / 255, (1024, 1024), mode="bilinear", antialias=True) for d in g]); x = (x - MEAN) / STD
+                o = BR(x.half())[-1].sigmoid().float()
+                bx = torch.tensor([[[c * 1024 / (d["rgb"].shape[1] if j % 2 == 0 else d["rgb"].shape[0]) for j, c in enumerate(d["box"])]] for d in g], device="cuda", dtype=torch.float32)
+                r = SM(pixel_values=x.to(torch.bfloat16), input_boxes=bx.to(torch.bfloat16), multimask_output=True); ms = r.pred_masks[:, 0].float(); sc = r.iou_scores[:, 0].float(); S_ = ms.shape[-1]
+                for n, d in enumerate(g):
+                    h, w = d["rgb"].shape[:2]; x0, y0, x1, y1 = [int(max(0, min(S_, round(float(v) * S_ / 1024)))) for v in bx[n, 0]]; cov = (ms[n][:, y0:max(y1, y0 + 1), x0:max(x1, x0 + 1)] > 0).float().mean((1, 2)); j = int((sc[n] + .8 * cov).argmax())
+                    d["A"] = (TF.interpolate(o[n][None], (h, w), mode="bilinear")[0, 0].clamp(0, 1) * 255).byte().cpu().numpy(); d["B"] = (TF.interpolate(ms[n, j][None, None], (h, w), mode="bicubic")[0, 0].sigmoid() * 255).byte().cpu().numpy()
     else:
-        def birefnet(L):
+        def cutall(L):
             for d in L:
-                h, w = d["rgb"].shape[:2]; d["A"] = np.zeros((h, w), np.float32); cv2.ellipse(d["A"], (w // 2, h // 2), (int(w * .4), int(h * .42)), 5, 0, 360, 1.0, -1); d["B"] = d["A"] * .98
-        sam = lambda L: None
+                h, w = d["rgb"].shape[:2]; d["A"] = np.zeros((h, w), np.uint8); cv2.ellipse(d["A"], (w // 2, h // 2), (int(w * .4), int(h * .42)), 5, 0, 360, 255, -1); d["B"] = d["A"].copy()
     for k in range(0, len(codes), A.chunk):
         name = f"d29/{A.tag}_{(A.start + k) // A.chunk:03d}.zip"
         if name in done: continue
         if time.time() - T0 > A.minutes * 60: say("time up, run again"); break
         cs = codes[k:k + A.chunk]; t = time.time(); G = {c: full.pop(c).result() for c in cs}; ta = time.time(); jobs = [(c, i, b, SC[c][i]["box"]) for c in cs for _, i, b in G[c]]
         PK = {c: [(v, i) for v, i, _ in G[c]] for c in cs}; L = [d for d in (procs.map(crop, *zip(*jobs), chunksize=4) if jobs else []) if d]; t2 = time.time(); say("downloaded", f"{ta - t:.0f}s, cropped {len(L)} {t2 - ta:.0f}s")
-        birefnet(L); sam(L); t3 = time.time(); say(f"cut {t3 - t2:.0f}s")
-        for d in L:
-            for kk in "AB": d[kk] = (np.clip(d[kk], 0, 1) * 255).astype(np.uint8)
+        cutall(L); t3 = time.time(); say(f"cut {t3 - t2:.0f}s")
         # which way up: each crop is shown at four turns; the most readable one wins
         UPS = ["up", "right", "down", "left"]; Z = []
         for d in L:
