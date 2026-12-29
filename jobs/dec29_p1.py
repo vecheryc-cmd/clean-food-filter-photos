@@ -13,7 +13,8 @@ P.add_argument("--list", required=True); P.add_argument("--tag", required=True);
 P.add_argument("--mode", default="full"); P.add_argument("--repo", default="DrNimbus/cff-photo-ai"); P.add_argument("--chunk", type=int, default=400)
 P.add_argument("--top", type=int, default=3); P.add_argument("--maxup", type=int, default=40); P.add_argument("--start", type=int, default=0); P.add_argument("--n", type=int, default=0)
 P.add_argument("--masks", action="store_true"); P.add_argument("--minutes", type=float, default=55); P.add_argument("--model", default="Qwen/Qwen3.6-35B-A3B-FP8"); P.add_argument("--workers", type=int, default=16)
-P.add_argument("--util", type=float, default=0.62); P.add_argument("--thumbs", default=""); P.add_argument("--scores", default=""); P.add_argument("--next", default=""); P.add_argument("--fake", action="store_true"); P.add_argument("--eager", action="store_true"); P.add_argument("--only", default=""); P.add_argument("--eye", default=""); P.add_argument("--keep", type=int, default=2)   # --eye: uploads a person chose or refused
+P.add_argument("--util", type=float, default=0.62); P.add_argument("--thumbs", default=""); P.add_argument("--scores", default=""); P.add_argument("--next", default=""); P.add_argument("--fake", action="store_true"); P.add_argument("--eager", action="store_true"); P.add_argument("--only", default=""); P.add_argument("--eye", default=""); P.add_argument("--keep", type=int, default=2)
+P.add_argument("--queue", default=""); P.add_argument("--wait", type=float, default=90)   # --queue: address of more lists, <queue>01.json, 02 ...: taken one after the other while the models stay loaded   # --eye: uploads a person chose or refused
 EYE = {"pref": {}, "bad": {}}   # --only: file with barcodes
 A = P.parse_args() if __name__ == "__main__" or "--list" in sys.argv else P.parse_args(["--list", "", "--tag", "", "--base", ""])
 OFF = "https://images.openfoodfacts.org/images/products/"
@@ -265,8 +266,9 @@ def main():
     def fulls(c):
         """the best uploads at full size: from the bulk copy; the site itself (slow) only when the bulk copy has none of them"""
         p = prod[c]; dims = {x[0]: (x[1], x[2], x[3]) for x in p["u"]}; R = rank(p, SC.get(c, {}), dims, c); out = []
-        for v, i in R[:A.top + 4]:
-            if len(out) >= A.top: break
+        top = OPT.get(c, (A.top,))[0]
+        for v, i in R[:top + 4]:
+            if len(out) >= top: break
             b = bulk(urls(c, p, i)[1])
             if b: out.append((v, i, b))
         if not out and R: v, i = R[0]; b = get(urls(c, p, i)[1], 2) or get(urls(c, p, i)[0], 2); out = [(v, i, b)] if b else []
@@ -275,6 +277,7 @@ def main():
     done = {f for f in have if re.fullmatch(rf"d29/{re.escape(A.tag)}_\d+\.zip", f)}
     def want(cs):
         for c in cs: full[c] = pool.submit(fulls, c)
+    OPT = {}   # per product: how many uploads to cut out, how many results to keep
     codes = [c for c, _ in items]
     want([c for k in range(0, len(codes), A.chunk) if f"d29/{A.tag}_{(A.start + k) // A.chunk:03d}.zip" not in done for c in codes[k:k + A.chunk] if c in SC])
     def look(tag, items, SC, T, th, then):
@@ -295,7 +298,24 @@ def main():
             if len(q) >= 2000: flush()
         flush()
         if todo: BG.append(bgp.submit(up, f"d29/{tag}_scores.json", json.dumps(SC).encode()))
-    parts = [items[k:k + A.chunk] for k in range(0, len(items), A.chunk)]
+    parts = [items[k:k + A.chunk] for k in range(0, len(items), A.chunk)]; qn = 0
+    def more():
+        """the next list of the queue: its products are added at the end; False when there is none within --wait seconds"""
+        nonlocal qn, th
+        if not A.queue: return False
+        t1 = time.time()
+        while True:
+            r = requests.get(f"{A.queue}{qn + 1:02d}.json?t={int(time.time())}", timeout=90)
+            if r.status_code == 200: break
+            if time.time() - t1 > A.wait: return False
+            time.sleep(10)
+        qn += 1; d = r.json(); o = d.pop("_opt", {}); new = [(c, v) for c, v in d.items() if c not in prod]
+        for c, _ in new: OPT[c] = (o.get("top", A.top), o.get("keep", A.keep))
+        prod.update(new); th.join(); th = threading.Thread(target=load_thumbs, args=(A.tag, new, SC, T)); th.start()
+        while len(codes) % A.chunk: codes.append(None)   # a list starts with a part of its own
+        codes.extend(c for c, _ in new); parts.extend(new[k:k + A.chunk] for k in range(0, len(new), A.chunk)); say(f"LIST {qn}: {len(new)} products, parts from {(len(codes) - len(new)) // A.chunk:03d}")
+        if o.get("look"): look(A.tag, new, SC, T, th, lambda cs: None)
+        return True
     # 2. cut out
     if not A.fake:
         tc.join(); BR, SP, SM = CUT["m"]; say("cutters ready")
@@ -337,7 +357,7 @@ def main():
             d, v, o, b, n, s = Q[z_]; n["pu"] = d["pu"]; n["up"] = d["up"]; fn = f"{d['c']}_{d['i']}_{v}"; w = weigh(p, n); log[d["c"]]["res"].append(dict(f=fn, id=d["i"], n=n, p=p, w=w, ok=w >= 3.0)); by[fn] = b
         for c in cs: log[c]["res"].sort(key=lambda r: -r["w"])
         for c in cs:
-            for r in (log[c]["res"] if A.masks else log[c]["res"][:A.keep]): z.writestr(f"out/{r['f']}.webp", by[r["f"]])
+            for r in (log[c]["res"] if A.masks else log[c]["res"][:OPT.get(c, (0, A.keep))[1]]): z.writestr(f"out/{r['f']}.webp", by[r["f"]])
         if A.masks:
             for d, _ in R:
                 z.writestr(f"src/{d['c']}_{d['i']}.webp", enc(d["rgb"], 92))
@@ -347,12 +367,16 @@ def main():
         if not A.fake:
             BG[-1].result()
             r = requests.head(hf_hub_url(A.repo, name, repo_type="dataset"), headers={"Authorization": f"Bearer {get_token()}"}, allow_redirects=False); print("SIGNED", r.headers.get("Location"), flush=True)
-    for k in range(0, len(codes), A.chunk):
+    k = -A.chunk
+    while True:
+        k += A.chunk
+        if k >= len(codes) and not (time.time() - T0 < A.minutes * 60 and (finish(*waiting.pop(0)) if waiting else None, more())[1]): break
         name = f"d29/{A.tag}_{(A.start + k) // A.chunk:03d}.zip"
         if name in done: continue
         if time.time() - T0 > A.minutes * 60: say("time up, run again"); break
         kk_ = k // A.chunk; look(A.tag, sum(parts[kk_:kk_ + 2], []), SC, T, th, want)   # this part and the next one, so that its full pictures come down meanwhile
-        cs = codes[k:k + A.chunk]; t = time.time(); want([c for c in cs if c not in full]); G = {c: full.pop(c).result() for c in cs}; ta = time.time(); REF = {}
+        want([c for p_ in parts[kk_:kk_ + 3] for c, _ in p_ if c in SC and c not in full])
+        cs = [c for c in codes[k:k + A.chunk] if c]; t = time.time(); want([c for c in cs if c not in full]); G = {c: full.pop(c).result() for c in cs}; ta = time.time(); REF = {}
         for c in cs:
             G[c], r_ = G[c]
             try: REF[c] = pic(r_) if r_ else None
