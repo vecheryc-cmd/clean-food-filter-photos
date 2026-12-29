@@ -22,7 +22,7 @@ def bbox(m):
     ys, xs = np.where(m); return int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1
 def warp(rgb, a, M, size, persp=False):
     f = cv2.warpPerspective if persp else cv2.warpAffine
-    return (f(rgb, M, size, flags=cv2.INTER_LANCZOS4 if not persp else cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE),
+    return (f(rgb, M, size, flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE),
             np.clip(f(a, M, size, flags=cv2.INTER_LINEAR, borderValue=0), 0, 1))
 def rotate(rgb, a, deg):
     h, w = a.shape; M = cv2.getRotationMatrix2D((w / 2, h / 2), deg, 1); c, s = abs(M[0, 0]), abs(M[0, 1]); W, H = int(h * s + w * c) + 2, int(h * c + w * s) + 2

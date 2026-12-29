@@ -12,7 +12,7 @@ P.add_argument("--list", required=True); P.add_argument("--tag", required=True);
 P.add_argument("--mode", default="full"); P.add_argument("--repo", default="DrNimbus/cff-photo-ai"); P.add_argument("--chunk", type=int, default=400)
 P.add_argument("--top", type=int, default=3); P.add_argument("--maxup", type=int, default=40); P.add_argument("--start", type=int, default=0); P.add_argument("--n", type=int, default=0)
 P.add_argument("--masks", action="store_true"); P.add_argument("--minutes", type=float, default=55); P.add_argument("--model", default="Qwen/Qwen3.6-35B-A3B-FP8"); P.add_argument("--workers", type=int, default=16)
-P.add_argument("--util", type=float, default=0.62); P.add_argument("--eager", action="store_true"); P.add_argument("--only", default="")   # --only: file with barcodes
+P.add_argument("--util", type=float, default=0.62); P.add_argument("--fake", action="store_true"); P.add_argument("--eager", action="store_true"); P.add_argument("--only", default="")   # --only: file with barcodes
 A = P.parse_args() if __name__ == "__main__" or "--list" in sys.argv else P.parse_args(["--list", "", "--tag", "", "--base", ""])
 OFF = "https://images.openfoodfacts.org/images/products/"
 S3 = "https://openfoodfacts-images.s3.eu-west-3.amazonaws.com/data/"   # Open Food Facts' own copy for bulk use (AWS open data)
@@ -140,12 +140,47 @@ def worth(j):
     if not j: return -9
     return j["pro"] - 3 * j["hand"] - 2 * j["background"] - {"none": 0, "small": .4, "large": 3}[j["missing"]] - {"clean": 0, "rough": .4, "ragged": 2}[j["edge"]] - 3 * (j["up"] != "up") - .3 * j["tilt"] - 1.5 * j["blur"] - .5 * j["glare"] - 2 * (not j["front"]) - {"yes": 0, "unsure": .5, "no": 5}[j["match"]]
 
+def crop(c, i, b, box):
+    """the package and a little around it, 1400 px at most"""
+    import numpy as np
+    from PIL import Image, ImageOps
+    try:
+        im = Image.open(io.BytesIO(b)); im.draft("RGB", (2000, 2000)); im = ImageOps.exif_transpose(im).convert("RGB")
+    except Exception: return None
+    W, H = im.size; x0, y0, x1, y1 = [v / 1000 for v in box]
+    if (x1 - x0) * (y1 - y0) < .02 or x1 <= x0: x0, y0, x1, y1 = 0, 0, 1, 1
+    mx, my = .1 * (x1 - x0), .1 * (y1 - y0); B = [max(0, x0 - mx), max(0, y0 - my), min(1, x1 + mx), min(1, y1 + my)]; R = im.crop((int(B[0] * W), int(B[1] * H), int(B[2] * W), int(B[3] * H)))
+    px = max((x1 - x0) * W, (y1 - y0) * H); R.thumbnail((1400, 1400), Image.LANCZOS)
+    w, h = B[2] - B[0], B[3] - B[1]; bx = [(x0 - B[0]) / w * R.width, (y0 - B[1]) / h * R.height, (x1 - B[0]) / w * R.width, (y1 - B[1]) / h * R.height]
+    return dict(c=c, i=i, rgb=np.ascontiguousarray(np.asarray(R)), box=bx, px=px, sides=[B[0] <= .002, B[1] <= .002, B[2] >= .998, B[3] >= .998])
+def enc(o, q=90):
+    from PIL import Image
+    f = io.BytesIO(); Image.fromarray(o).save(f, "WEBP", quality=q, method=4); return f.getvalue()
+def build(d, up_):
+    """two outlines -> one or two finished pictures; runs in its own process"""
+    import numpy as np, cv2; cv2.setNumThreads(1); sys.path.insert(0, os.getcwd()); import dec29_compose as D
+    from PIL import Image
+    out = []; a, b = d["A"].astype(np.float32) / 255, d["B"].astype(np.float32) / 255; ma, mb = a > .5, b > .5; iou = (ma & mb).sum() / max(1, (ma | mb).sum())
+    for k, m in ([("AB", (a + b) / 2)] if iou > .965 else [("A", a), ("B", b)]):
+        n = dict(iou=round(float(iou), 3), px=int(d["px"]), k=k); mm = m > .5; e = [mm[:, :2].any(1).mean(), mm[:2].any(0).mean(), mm[:, -2:].any(1).mean(), mm[-2:].any(0).mean()]; n["cut"] = [round(float(v), 2) if s else 0 for v, s in zip(e, d["sides"])]
+        try: o = D.compose(d["rgb"], m, up_, note=n)
+        except Exception as x: o = None; n["err"] = repr(x)[:80]
+        if o is not None: out.append((k, np.asarray(Image.fromarray(o).resize((640, 640), Image.LANCZOS)), enc(o), n))
+    s = Image.fromarray(np.ascontiguousarray(np.rot90(d["rgb"], {"left": 3, "right": 1, "down": 2}.get(up_, 0)))); s.thumbnail((448, 448)); return np.asarray(s), out
+
+def fake(schema):
+    if schema is SCHEMA_S: return dict(view="front", match="yes", whole=True, hand="none", up="up", bg="plain", others=False, lang="en", q=7, box=[100, 100, 900, 900])
+    return dict(hand=False, background=False, missing="none", edge="clean", up="up", tilt=False, blur=False, glare=False, front=True, match="yes", pro=4, why="fake")
+
 def main():
-    import numpy as np, cv2, requests, torch
+    import numpy as np, cv2, requests, multiprocessing as mp
+    if not A.fake: import torch
+    else: torch = None
     from PIL import Image, ImageOps
     from huggingface_hub import HfApi, hf_hub_download, hf_hub_url, get_token
     os.environ.update(VLLM_WORKER_MULTIPROC_METHOD="spawn", VLLM_LOGGING_LEVEL="WARNING", HF_HUB_DISABLE_PROGRESS_BARS="1", TQDM_DISABLE="1", HF_XET_HIGH_PERFORMANCE="1")
     open("dec29_compose.py", "w").write(requests.get(A.base + "/dec29_compose.py", timeout=60).text); sys.path.insert(0, os.getcwd()); import dec29_compose as D
+    procs = cf.ProcessPoolExecutor(max(2, (os.cpu_count() or 4) - 2), mp_context=mp.get_context("spawn")); list(procs.map(abs, range(64)))
     T0 = time.time(); say = lambda *a: print(f"[{time.time() - T0:.0f}s]", *a, flush=True)
     api = HfApi(); have = set(api.list_repo_files(A.repo, repo_type="dataset")); items = list(requests.get(A.list, timeout=90).json().items())
     if A.only: w = set(requests.get(A.only, timeout=60).text.split()); items = [x for x in items if x[0] in w]
@@ -172,10 +207,11 @@ def main():
         from transformers import AutoModelForImageSegmentation, Sam2Processor, Sam2Model
         CUT["m"] = (AutoModelForImageSegmentation.from_pretrained("ZhengPeng7/BiRefNet", trust_remote_code=True).to("cuda").eval().half(),
                     Sam2Processor.from_pretrained("facebook/sam2.1-hiera-large"), Sam2Model.from_pretrained("facebook/sam2.1-hiera-large", dtype=torch.bfloat16).to("cuda").eval())
-    from vllm import LLM, SamplingParams
-    from vllm.sampling_params import StructuredOutputsParams
-    llm = LLM(model=A.model, max_model_len=4096, gpu_memory_utilization=A.util, limit_mm_per_prompt={"image": 2, "video": 0}, max_num_seqs=256, enable_prefix_caching=True, mm_processor_cache_gb=0, seed=1, enforce_eager=A.eager)
-    say("model ready"); tc = threading.Thread(target=cutters); tc.start()
+    if not A.fake:
+        from vllm import LLM, SamplingParams
+        from vllm.sampling_params import StructuredOutputsParams
+        llm = LLM(model=A.model, max_model_len=4096, gpu_memory_utilization=A.util, limit_mm_per_prompt={"image": 2, "video": 0}, max_num_seqs=256, enable_prefix_caching=True, mm_processor_cache_gb=0, seed=1, enforce_eager=A.eager)
+        say("model ready"); tc = threading.Thread(target=cutters); tc.start()
     def ask(prompts, schema, maxtok):
         sp = SamplingParams(temperature=0, max_tokens=maxtok, structured_outputs=StructuredOutputsParams(json=schema))
         ms = [[{"role": "user", "content": [{"type": "image_pil", "image_pil": im} for im in ims] + [{"type": "text", "text": t}]}] for ims, t in prompts]; r = []
@@ -188,15 +224,20 @@ def main():
     if ft not in have and os.path.isdir(fc + "/flashinfer"):
         b = io.BytesIO(); t = tarfile.open(fileobj=b, mode="w"); t.add(fc + "/flashinfer", "flashinfer"); t.close(); up(ft, b.getvalue())
     # 1. look at every upload
+    if A.fake: ask = lambda prompts, schema, m: [fake(schema) for _ in prompts]
     SC = SC0; full = {}; pool = cf.ThreadPoolExecutor(A.workers)
-    def big(c, i):
-        p = prod[c]; s, l = urls(c, p, i); return get(l, 3) or get(s, 3)
+    def fulls(c):
+        """the best uploads at full size: from the bulk copy; the site itself (slow) only when the bulk copy has none of them"""
+        p = prod[c]; dims = {x[0]: (x[1], x[2], x[3]) for x in p["u"]}; R = rank(p, SC.get(c, {}), dims); out = []
+        for v, i in R[:A.top + 4]:
+            if len(out) >= A.top: break
+            b = bulk(urls(c, p, i)[1])
+            if b: out.append((v, i, b))
+        if not out and R: v, i = R[0]; b = get(urls(c, p, i)[1], 2) or get(urls(c, p, i)[0], 2); out = [(v, i, b)] if b else []
+        return out
     done = {f for f in have if re.fullmatch(rf"d29/{re.escape(A.tag)}_\d+\.zip", f)}
-    def picks(c):
-        p = prod[c]; dims = {x[0]: (x[1], x[2], x[3]) for x in p["u"]}; return rank(p, SC.get(c, {}), dims)[:A.top]
     def want(cs):
-        for c in cs:
-            for v, i in picks(c): full[(c, i)] = pool.submit(big, c, i)
+        for c in cs: full[c] = pool.submit(fulls, c)
     codes = [c for c, _ in items]; todo = [c for c in codes if c not in SC]; q = []; nimg = 0; t1 = time.time()
     want([c for k in range(0, len(codes), A.chunk) if f"d29/{A.tag}_{(A.start + k) // A.chunk:03d}.zip" not in done for c in codes[k:k + A.chunk] if c in SC])
     def flush():
@@ -215,66 +256,52 @@ def main():
     flush(); th.join()
     if todo: up(sf, json.dumps(SC).encode())
     # 2. cut out
-    tc.join(); BR, SP, SM = CUT["m"]; say("cutters ready")
-    MEAN = torch.tensor([0.485, 0.456, 0.406], device="cuda").view(1, 3, 1, 1); STD = torch.tensor([0.229, 0.224, 0.225], device="cuda").view(1, 3, 1, 1)
-    def crop(c, i):
-        """the package and a little around it, 1400 px at most"""
-        b = full[(c, i)].result()
-        if not b: return None
-        im = Image.open(io.BytesIO(b)); im.draft("RGB", (2400, 2400)); im = ImageOps.exif_transpose(im).convert("RGB"); W, H = im.size; x0, y0, x1, y1 = [v / 1000 for v in SC[c][i]["box"]]
-        if (x1 - x0) * (y1 - y0) < .02: x0, y0, x1, y1 = 0, 0, 1, 1
-        mx, my = .1 * (x1 - x0), .1 * (y1 - y0); B = [max(0, x0 - mx), max(0, y0 - my), min(1, x1 + mx), min(1, y1 + my)]; R = im.crop((int(B[0] * W), int(B[1] * H), int(B[2] * W), int(B[3] * H)))
-        px = max((x1 - x0) * W, (y1 - y0) * H); R.thumbnail((1400, 1400), Image.LANCZOS)
-        w, h = B[2] - B[0], B[3] - B[1]; box = [(x0 - B[0]) / w * R.width, (y0 - B[1]) / h * R.height, (x1 - B[0]) / w * R.width, (y1 - B[1]) / h * R.height]
-        return dict(c=c, i=i, rgb=np.ascontiguousarray(np.asarray(R)), box=box, px=px, sides=[B[0] <= .002, B[1] <= .002, B[2] >= .998, B[3] >= .998])
-    @torch.inference_mode()
-    def birefnet(L, bs=12):
-        for k in range(0, len(L), bs):
-            g = L[k:k + bs]; x = torch.stack([torch.from_numpy(cv2.resize(d["rgb"], (1024, 1024), interpolation=cv2.INTER_AREA)) for d in g]).to("cuda").permute(0, 3, 1, 2).float() / 255
-            o = BR(((x - MEAN) / STD).half())[-1].sigmoid().float()[:, 0].cpu().numpy()
-            for d, m in zip(g, o): d["A"] = cv2.resize(m, (d["rgb"].shape[1], d["rgb"].shape[0]), interpolation=cv2.INTER_LINEAR)
-    @torch.inference_mode()
-    def sam(L, bs=8):
-        for k in range(0, len(L), bs):
-            g = L[k:k + bs]; x = SP(images=[Image.fromarray(d["rgb"]) for d in g], input_boxes=[[d["box"]] for d in g], return_tensors="pt").to("cuda")
-            o = SM(pixel_values=x["pixel_values"].to(torch.bfloat16), input_boxes=x["input_boxes"], multimask_output=True); ms = SP.post_process_masks(o.pred_masks.float().cpu(), x["original_sizes"].cpu(), binarize=False)
-            for d, m, s in zip(g, ms, o.iou_scores.float().cpu().numpy()):
-                m = m[0].numpy(); x0, y0, x1, y1 = [int(round(v)) for v in d["box"]]; sc = [float(s[0][j]) + .8 * float((m[j][y0:y1, x0:x1] > 0).mean()) for j in range(len(m))]; j = int(np.argmax(sc)); d["B"] = 1 / (1 + np.exp(-np.clip(m[j], -20, 20))).astype(np.float32)
-    def build(d):
-        """two outlines -> one or two finished pictures"""
-        out = []; H, W = d["rgb"].shape[:2]; a, b = d["A"], d["B"]; ma, mb = a > .5, b > .5; iou = (ma & mb).sum() / max(1, (ma | mb).sum()); up_ = SC[d["c"]][d["i"]]["up"]
-        V = [("AB", np.clip((a + b) / 2, 0, 1))] if iou > .965 else [("A", a), ("B", b)]
-        for k, m in V:
-            n = dict(iou=round(float(iou), 3), px=int(d["px"]), k=k); mm = m > .5; e = [mm[:, :2].any(1).mean(), mm[:2].any(0).mean(), mm[:, -2:].any(1).mean(), mm[-2:].any(0).mean()]; n["cut"] = [round(float(v), 2) if s else 0 for v, s in zip(e, d["sides"])]
-            try: o = D.compose(d["rgb"], m, up_, note=n)
-            except Exception as x: o = None; n["err"] = repr(x)[:80]
-            if o is not None: out.append((k, o, n, m))
-        return d, out
-    cpu = cf.ThreadPoolExecutor(max(4, (os.cpu_count() or 4) - 2)); enc = lambda o, q=90: (lambda f: (Image.fromarray(o).save(f, "WEBP", quality=q, method=4), f.getvalue())[1])(io.BytesIO())
+    if not A.fake:
+        tc.join(); BR, SP, SM = CUT["m"]; say("cutters ready")
+        MEAN = torch.tensor([0.485, 0.456, 0.406], device="cuda").view(1, 3, 1, 1); STD = torch.tensor([0.229, 0.224, 0.225], device="cuda").view(1, 3, 1, 1)
+        @torch.inference_mode()
+        def birefnet(L, bs=12):
+            for k in range(0, len(L), bs):
+                g = L[k:k + bs]; x = torch.stack([torch.from_numpy(cv2.resize(d["rgb"], (1024, 1024), interpolation=cv2.INTER_AREA)) for d in g]).to("cuda").permute(0, 3, 1, 2).float() / 255
+                o = BR(((x - MEAN) / STD).half())[-1].sigmoid().float()[:, 0].cpu().numpy()
+                for d, m in zip(g, o): d["A"] = cv2.resize(m, (d["rgb"].shape[1], d["rgb"].shape[0]), interpolation=cv2.INTER_LINEAR)
+        @torch.inference_mode()
+        def sam(L, bs=8):
+            for k in range(0, len(L), bs):
+                g = L[k:k + bs]; x = SP(images=[Image.fromarray(d["rgb"]) for d in g], input_boxes=[[d["box"]] for d in g], return_tensors="pt").to("cuda")
+                o = SM(pixel_values=x["pixel_values"].to(torch.bfloat16), input_boxes=x["input_boxes"], multimask_output=True); ms = SP.post_process_masks(o.pred_masks.float().cpu(), x["original_sizes"].cpu(), binarize=False)
+                for d, m, s in zip(g, ms, o.iou_scores.float().cpu().numpy()):
+                    m = m[0].numpy(); x0, y0, x1, y1 = [int(round(v)) for v in d["box"]]; sc = [float(s[0][j]) + .8 * float((m[j][y0:y1, x0:x1] > 0).mean()) for j in range(len(m))]; j = int(np.argmax(sc)); d["B"] = 1 / (1 + np.exp(-np.clip(m[j], -20, 20))).astype(np.float32)
+    else:
+        def birefnet(L):
+            for d in L:
+                h, w = d["rgb"].shape[:2]; d["A"] = np.zeros((h, w), np.float32); cv2.ellipse(d["A"], (w // 2, h // 2), (int(w * .4), int(h * .42)), 5, 0, 360, 1.0, -1); d["B"] = d["A"] * .98
+        sam = lambda L: None
     for k in range(0, len(codes), A.chunk):
         name = f"d29/{A.tag}_{(A.start + k) // A.chunk:03d}.zip"
         if name in done: continue
         if time.time() - T0 > A.minutes * 60: say("time up, run again"); break
-        cs = codes[k:k + A.chunk]; t = time.time(); L = [d for d in cpu.map(lambda ci: crop(*ci), [(c, i) for c in cs for _, i in picks(c)]) if d]; t2 = time.time()
-        birefnet(L); sam(L); t3 = time.time(); R = list(cpu.map(build, L)); t4 = time.time(); Q = []
-        for d, out in R:
-            u = {"left": 3, "right": 1, "down": 2}.get(SC[d["c"]][d["i"]]["up"], 0); s = Image.fromarray(np.ascontiguousarray(np.rot90(d["rgb"], u))); s.thumbnail((448, 448)); 
-            for v, o, n, m in out: Q.append((d, v, o, n, m, s))
-        J = ask([([s, Image.fromarray(o).resize((640, 640), Image.LANCZOS)], JUDGE.format(name=title(prod[d["c"]]))) for d, v, o, n, m, s in Q], SCHEMA_J, 170); t5 = time.time(); log = {c: dict(picks=picks(c), res=[]) for c in cs}
+        cs = codes[k:k + A.chunk]; t = time.time(); G = {c: full.pop(c).result() for c in cs}; ta = time.time(); jobs = [(c, i, b, SC[c][i]["box"]) for c in cs for _, i, b in G[c]]
+        PK = {c: [(v, i) for v, i, _ in G[c]] for c in cs}; L = [d for d in (procs.map(crop, *zip(*jobs), chunksize=4) if jobs else []) if d]; t2 = time.time(); say("downloaded", f"{ta - t:.0f}s, cropped {len(L)} {t2 - ta:.0f}s")
+        birefnet(L); sam(L); t3 = time.time(); say(f"cut {t3 - t2:.0f}s")
+        for d in L:
+            for kk in "AB": d[kk] = (np.clip(d[kk], 0, 1) * 255).astype(np.uint8)
+        R = list(zip(L, procs.map(build, L, [SC[d["c"]][d["i"]]["up"] for d in L], chunksize=4))); t4 = time.time(); say(f"composed {t4 - t3:.0f}s"); Q = []
+        for d, (s, out) in R:
+            for v, o, b, n in out: Q.append((d, v, o, b, n, Image.fromarray(s)))
+        J = ask([([s, Image.fromarray(o)], JUDGE.format(name=title(prod[d["c"]]))) for d, v, o, b, n, s in Q], SCHEMA_J, 170); t5 = time.time(); log = {c: dict(picks=PK[c], res=[]) for c in cs}
         zb = io.BytesIO(); z = zipfile.ZipFile(zb, "w", zipfile.ZIP_STORED); by = {}
-        for (d, v, o, n, m, s), j in zip(Q, J):
-            fn = f"{d['c']}_{d['i']}_{v}"; log[d["c"]]["res"].append(dict(f=fn, id=d["i"], n=n, j=j, w=round(worth(j), 2), ok=bool(good(j)))); by[fn] = (o, d, m)
+        for (d, v, o, b, n, s), j in zip(Q, J):
+            fn = f"{d['c']}_{d['i']}_{v}"; log[d["c"]]["res"].append(dict(f=fn, id=d["i"], n=n, j=j, w=round(worth(j), 2), ok=bool(good(j)))); by[fn] = b
         for c in cs: log[c]["res"].sort(key=lambda r: -r["w"])
-        keep = [r["f"] for c in cs for r in (log[c]["res"] if A.masks else log[c]["res"][:2])]
-        for fn, b in zip(keep, cpu.map(lambda f: enc(by[f][0]), keep)): z.writestr(f"out/{fn}.webp", b)
-        if A.masks:
-            for d, out in R:
-                z.writestr(f"src/{d['c']}_{d['i']}.webp", enc(d["rgb"], 92))
-                for kk in "AB": z.writestr(f"src/{d['c']}_{d['i']}_{kk}.png", cv2.imencode(".png", (d[kk] * 255).astype(np.uint8))[1].tobytes())
-        z.writestr("log.json", json.dumps(log)); z.close(); up(name, zb.getvalue())
         for c in cs:
-            for _, i in picks(c): full.pop((c, i), None)
-        say(name, len(cs), "products", len(L), "cutouts", len(Q), "pictures, ok for", sum(any(r["ok"] for r in log[c]["res"]) for c in cs), f"| download+crop {t2 - t:.0f}s cut {t3 - t2:.0f}s compose {t4 - t3:.0f}s judge {t5 - t4:.0f}s zip {time.time() - t5:.0f}s")
+            for r in (log[c]["res"] if A.masks else log[c]["res"][:2]): z.writestr(f"out/{r['f']}.webp", by[r["f"]])
+        if A.masks:
+            for d, _ in R:
+                z.writestr(f"src/{d['c']}_{d['i']}.webp", enc(d["rgb"], 92))
+                for kk in "AB": z.writestr(f"src/{d['c']}_{d['i']}_{kk}.png", cv2.imencode(".png", d[kk])[1].tobytes())
+        z.writestr("log.json", json.dumps(log)); z.close(); up(name, zb.getvalue())
+        say(name, len(cs), "products", len(L), "cutouts", len(Q), "pictures, ok for", sum(any(r["ok"] for r in log[c]["res"]) for c in cs), f"| get {t2 - t:.0f}s cut {t3 - t2:.0f}s compose {t4 - t3:.0f}s judge {t5 - t4:.0f}s zip {time.time() - t5:.0f}s")
         if A.masks or len(codes) <= 100:
             r = requests.head(hf_hub_url(A.repo, name, repo_type="dataset"), headers={"Authorization": f"Bearer {get_token()}"}, allow_redirects=False); print("SIGNED", r.headers.get("Location"), flush=True)
     say("ALL DONE"); os._exit(0)
