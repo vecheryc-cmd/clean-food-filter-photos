@@ -7,12 +7,13 @@ on white and judge the results. Qwen3.6-35B-A3B (Apache-2.0) looks and judges, B
 drawn. Output to the PRIVATE dataset: d29/<tag>_scores.json, d29/<tag>_<nnn>.zip (out/<code>_<n>.webp + log.json). Re-runs resume.
 --mode thumbs (cheap CPU machine) only downloads the small pictures into d29/thumbs_<tag>_<k>.zip."""
 import argparse, concurrent.futures as cf, io, json, os, re, sys, time, zipfile, threading
+os.environ.update(VLLM_WORKER_MULTIPROC_METHOD="spawn", VLLM_LOGGING_LEVEL="WARNING", HF_HUB_DISABLE_PROGRESS_BARS="1", TQDM_DISABLE="1", HF_XET_HIGH_PERFORMANCE="1")
 P = argparse.ArgumentParser()
 P.add_argument("--list", required=True); P.add_argument("--tag", required=True); P.add_argument("--base", required=True)   # raw URL of the jobs folder
 P.add_argument("--mode", default="full"); P.add_argument("--repo", default="DrNimbus/cff-photo-ai"); P.add_argument("--chunk", type=int, default=400)
 P.add_argument("--top", type=int, default=3); P.add_argument("--maxup", type=int, default=40); P.add_argument("--start", type=int, default=0); P.add_argument("--n", type=int, default=0)
 P.add_argument("--masks", action="store_true"); P.add_argument("--minutes", type=float, default=55); P.add_argument("--model", default="Qwen/Qwen3.6-35B-A3B-FP8"); P.add_argument("--workers", type=int, default=16)
-P.add_argument("--util", type=float, default=0.62); P.add_argument("--fake", action="store_true"); P.add_argument("--eager", action="store_true"); P.add_argument("--only", default="")   # --only: file with barcodes
+P.add_argument("--util", type=float, default=0.62); P.add_argument("--next", default=""); P.add_argument("--fake", action="store_true"); P.add_argument("--eager", action="store_true"); P.add_argument("--only", default="")   # --only: file with barcodes
 A = P.parse_args() if __name__ == "__main__" or "--list" in sys.argv else P.parse_args(["--list", "", "--tag", "", "--base", ""])
 OFF = "https://images.openfoodfacts.org/images/products/"
 S3 = "https://openfoodfacts-images.s3.eu-west-3.amazonaws.com/data/"   # Open Food Facts' own copy for bulk use (AWS open data)
@@ -178,7 +179,6 @@ def main():
     else: torch = None
     from PIL import Image, ImageOps
     from huggingface_hub import HfApi, hf_hub_download, hf_hub_url, get_token
-    os.environ.update(VLLM_WORKER_MULTIPROC_METHOD="spawn", VLLM_LOGGING_LEVEL="WARNING", HF_HUB_DISABLE_PROGRESS_BARS="1", TQDM_DISABLE="1", HF_XET_HIGH_PERFORMANCE="1")
     open("dec29_compose.py", "w").write(requests.get(A.base + "/dec29_compose.py", timeout=60).text); sys.path.insert(0, os.getcwd()); import dec29_compose as D
     procs = cf.ProcessPoolExecutor(max(2, (os.cpu_count() or 4) - 2), mp_context=mp.get_context("spawn")); list(procs.map(abs, range(64)))
     T0 = time.time(); say = lambda *a: print(f"[{time.time() - T0:.0f}s]", *a, flush=True)
@@ -187,19 +187,19 @@ def main():
     if A.n: items = items[A.start:A.start + A.n]
     prod = dict(items); say(len(items), "products"); up = lambda path, data: [api.upload_file(path_or_fileobj=data, path_in_repo=path, repo_id=A.repo, repo_type="dataset", commit_message=path)]
     # small pictures: from the thumbs zips when they exist, else downloaded now
-    T = {}; tz = sorted(f for f in have if re.fullmatch(rf"d29/thumbs_{re.escape(A.tag)}_\d+\.zip", f)); ex = cf.ThreadPoolExecutor(A.workers)
-    def load_thumbs():
-        need = {c for c in prod if c not in SC0}
+    ex = cf.ThreadPoolExecutor(A.workers)
+    def read_scores(tag): f = f"d29/{tag}_scores.json"; return json.loads(open(hf_hub_download(A.repo, f, repo_type="dataset")).read()) if f in have else {}
+    def load_thumbs(tag, items, SC0, T):
+        need = {c for c, _ in items if c not in SC0}
         if not need: return
-        for f in tz:
+        for f in sorted(f for f in have if re.fullmatch(rf"d29/thumbs_{re.escape(tag)}_\d+\.zip", f)):
             z = zipfile.ZipFile(hf_hub_download(A.repo, f, repo_type="dataset")); t = {}
             for n in z.namelist():
                 c, i = n[:-4].split("/")
                 if c in need: t.setdefault(c, {})[i] = z.read(n)
             T.update(t)   # whole products only: the reader takes a product as soon as it is here
         for c, r in ex.map(lambda kv: thumbs(*kv), [kv for kv in items if kv[0] in need and kv[0] not in T]): T[c] = r
-    sf = f"d29/{A.tag}_scores.json"; SC0 = json.loads(open(hf_hub_download(A.repo, sf, repo_type="dataset")).read()) if sf in have else {}
-    th = threading.Thread(target=load_thumbs); th.start()
+    SC = read_scores(A.tag); T = {}; th = threading.Thread(target=load_thumbs, args=(A.tag, items, SC, T)); th.start()
     import tarfile; fc = os.path.expanduser("~/.cache"); ft = "d29/flashinfer_cache.tar"   # compiled kernels from an earlier run: 90 s less at the start
     if ft in have: tarfile.open(hf_hub_download(A.repo, ft, repo_type="dataset")).extractall(fc, filter="data"); say("kernels restored")
     CUT = {}
@@ -225,7 +225,7 @@ def main():
         b = io.BytesIO(); t = tarfile.open(fileobj=b, mode="w"); t.add(fc + "/flashinfer", "flashinfer"); t.close(); up(ft, b.getvalue())
     # 1. look at every upload
     if A.fake: ask = lambda prompts, schema, m: [fake(schema) for _ in prompts]
-    SC = SC0; full = {}; pool = cf.ThreadPoolExecutor(A.workers)
+    full = {}; pool = cf.ThreadPoolExecutor(A.workers)
     def fulls(c):
         """the best uploads at full size: from the bulk copy; the site itself (slow) only when the bulk copy has none of them"""
         p = prod[c]; dims = {x[0]: (x[1], x[2], x[3]) for x in p["u"]}; R = rank(p, SC.get(c, {}), dims); out = []
@@ -238,23 +238,27 @@ def main():
     done = {f for f in have if re.fullmatch(rf"d29/{re.escape(A.tag)}_\d+\.zip", f)}
     def want(cs):
         for c in cs: full[c] = pool.submit(fulls, c)
-    codes = [c for c, _ in items]; todo = [c for c in codes if c not in SC]; q = []; nimg = 0; t1 = time.time()
+    codes = [c for c, _ in items]
     want([c for k in range(0, len(codes), A.chunk) if f"d29/{A.tag}_{(A.start + k) // A.chunk:03d}.zip" not in done for c in codes[k:k + A.chunk] if c in SC])
-    def flush():
-        nonlocal q, nimg
-        if not q: return
-        r = ask([([im], SCORE.format(name=title(prod[c]))) for c, i, im in q], SCHEMA_S, 160)
-        for (c, i, _), s in zip(q, r): SC.setdefault(c, {})[i] = s
-        nimg += len(q); cs = list(dict.fromkeys(c for c, _, _ in q)); q = []; want(cs); say("looked at", nimg, "pictures,", f"{nimg / (time.time() - t1):.1f}/s")
-    for c in todo:
-        while c not in T and th.is_alive(): time.sleep(.2)
-        SC.setdefault(c, {})
-        for i, b in T.pop(c, {}).items():
-            try: q.append((c, i, pic(b)))
-            except Exception: pass
-        if len(q) >= 1500: flush()
-    flush(); th.join()
-    if todo: up(sf, json.dumps(SC).encode())
+    def look(tag, items, SC, T, th, then):
+        """every upload of every product -> SC[code][upload]"""
+        P_ = dict(items); todo = [c for c, _ in items if c not in SC]; q = []; n = 0; t1 = time.time(); bad = 0
+        def flush():
+            nonlocal q, n, bad
+            if not q: return
+            r = ask([([im], SCORE.format(name=title(P_[c]))) for c, i, im in q], SCHEMA_S, 160)
+            for (c, i, _), s in zip(q, r): SC[c][i] = s; bad += s is None
+            n += len(q); then(list(dict.fromkeys(c for c, _, _ in q))); q = []; say("looked at", n, "pictures,", f"{n / (time.time() - t1):.1f}/s, unread {bad}")
+        for c in todo:
+            while c not in T and th.is_alive(): time.sleep(.2)
+            SC.setdefault(c, {})
+            for i, b in T.pop(c, {}).items():
+                try: q.append((c, i, pic(b)))
+                except Exception: pass
+            if len(q) >= 1500: flush()
+        flush(); th.join()
+        if todo: up(f"d29/{tag}_scores.json", json.dumps(SC).encode())
+    look(A.tag, items, SC, T, th, want)
     # 2. cut out
     if not A.fake:
         tc.join(); BR, SP, SM = CUT["m"]; say("cutters ready")
@@ -304,5 +308,7 @@ def main():
         say(name, len(cs), "products", len(L), "cutouts", len(Q), "pictures, ok for", sum(any(r["ok"] for r in log[c]["res"]) for c in cs), f"| get {t2 - t:.0f}s cut {t3 - t2:.0f}s compose {t4 - t3:.0f}s judge {t5 - t4:.0f}s zip {time.time() - t5:.0f}s")
         if A.masks or len(codes) <= 100:
             r = requests.head(hf_hub_url(A.repo, name, repo_type="dataset"), headers={"Authorization": f"Bearer {get_token()}"}, allow_redirects=False); print("SIGNED", r.headers.get("Location"), flush=True)
+    if A.next:
+        it = list(requests.get(A.next, timeout=90).json().items()); tg = A.next.split("/")[-1][:-5]; S2 = read_scores(tg); T2 = {}; t2 = threading.Thread(target=load_thumbs, args=(tg, it, S2, T2)); t2.start(); look(tg, it, S2, T2, t2, lambda cs: None)
     say("ALL DONE"); os._exit(0)
 if __name__ == "__main__": main()
