@@ -310,6 +310,7 @@ def main():
             if time.time() - t1 > A.wait: return False
             time.sleep(10)
         qn += 1; d = r.json(); o = d.pop("_opt", {}); new = [(c, v) for c, v in d.items() if c not in prod]
+        if not new: return more()
         for c, _ in new: OPT[c] = (o.get("top", A.top), o.get("keep", A.keep))
         prod.update(new); th.join(); th = threading.Thread(target=load_thumbs, args=(A.tag, new, SC, T)); th.start()
         while len(codes) % A.chunk: codes.append(None)   # a list starts with a part of its own
