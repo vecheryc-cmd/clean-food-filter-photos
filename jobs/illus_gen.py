@@ -27,6 +27,7 @@ P.add_argument("--only", default="")              # comma list of type ids (re-r
 P.add_argument("--deadline", type=float, default=50)  # minutes after start: no new image after this
 P.add_argument("--flush", type=int, default=10)
 P.add_argument("--sheets", type=int, default=1)
+P.add_argument("--grid", default="")   # folder for compact sheets: 24 types a sheet, both seeds side by side
 A = P.parse_args()
 api = HfApi()
 def log(*a): print(f"[{(time.time() - T0) / 60:5.1f} min]", *a, flush=True)
@@ -88,6 +89,18 @@ for seed in seeds:
 flush(True)
 log("generation finished:", done, "new images;", "stopped at deadline" if stop else "all done")
 
+if A.grid:
+    T = 236; ops = []
+    for n in range(0, len(types), 24):
+        S = Image.new("RGB", (8 * T, 6 * (T + 16)), "white"); d = ImageDraw.Draw(S)
+        for r, t in enumerate(types[n:n + 24]):
+            for c, seed in enumerate(seeds[:2]):
+                x, y = (r % 4) * 2 * T + c * T, r // 4 * (T + 16); im = imgs.get((t["id"], seed))
+                if im is not None: q = im.copy(); q.thumbnail((T - 4, T - 4)); S.paste(q, (x + 2, y + 15))
+                d.text((x + 3, y + 1), f"{n + r}.{c} {t['id'][2:]}" if c == 0 else f"{n + r}.{c}", fill=(170, 0, 0))
+            d.rectangle(((r % 4) * 2 * T, r // 4 * (T + 16), (r % 4) * 2 * T + 2 * T - 1, r // 4 * (T + 16) + T + 15), outline=(190, 190, 190))
+        b = io.BytesIO(); S.save(b, "JPEG", quality=88); ops.append(CommitOperationAdd(f"{A.grid}/grid_{n // 24:02d}.jpg", b.getvalue()))
+    api.create_commit(A.repo, repo_type="dataset", operations=ops, commit_message="illus: compact sheets"); log("grids", len(ops))
 if A.sheets:
     def thumb(tid, seed):
         if (tid, seed) in imgs: return imgs[(tid, seed)]

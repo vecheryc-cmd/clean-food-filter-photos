@@ -1,0 +1,805 @@
+{
+"model": "Tongyi-MAI/Z-Image-Turbo",
+"types": [
+{
+"id": "k-sparkling-water",
+"prompt": "Professional studio product photograph of a clear glass of plain sparkling water with bubbles and ice next to a plain unlabeled clear bottle. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-almonds",
+"prompt": "Professional studio product photograph of a heap of whole brown almonds with their skins. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-chicken-broth",
+"prompt": "Professional studio product photograph of a clear glass measuring cup of clear golden chicken broth. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-peas",
+"prompt": "Professional studio product photograph of a small white bowl of bright green peas. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-white-rice-long",
+"prompt": "Professional studio product photograph of a small white bowl of dry white rice. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-white-beans",
+"prompt": "Professional studio product photograph of a small white bowl of white beans. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-turkey-deli",
+"prompt": "Professional studio product photograph of a fan of thin pale slices of roasted deli turkey breast. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-multigrain-bread",
+"prompt": "Professional studio product photograph of a sliced loaf of brown multigrain bread with seeds on the crust. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-shrimp-cooked",
+"prompt": "Professional studio product photograph of a small heap of pink cooked peeled shrimp with tails on. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-walnuts",
+"prompt": "Professional studio product photograph of a heap of shelled walnut halves and pieces. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-cashews",
+"prompt": "Professional studio product photograph of a heap of whole roasted cashews. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-blueberries",
+"prompt": "Professional studio product photograph of a small white bowl of whole blueberries. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-ground-turkey",
+"prompt": "Professional studio product photograph of a neat mound of raw pale pink ground turkey on a white tray. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-corn",
+"prompt": "Professional studio product photograph of a small white bowl of golden yellow sweet corn kernels. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-spinach",
+"prompt": "Professional studio product photograph of a small white bowl of cooked chopped dark green spinach. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-microwave-popcorn",
+"prompt": "Professional studio product photograph of a bowl of freshly popped yellow buttered popcorn. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-baked-beans",
+"prompt": "Professional studio product photograph of a small white bowl of baked beans in brown sauce. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-fruit-cocktail",
+"prompt": "Professional studio product photograph of a small glass bowl of fruit cocktail: diced peaches, pears, grapes and cherries. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-fettuccine",
+"prompt": "Professional studio product photograph of a bundle of dry flat fettuccine pasta ribbons. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-spaghetti",
+"prompt": "Professional studio product photograph of a neat bundle of dry golden spaghetti strands tied with plain kitchen string. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-clam-chowder",
+"prompt": "Professional studio product photograph of a white bowl of creamy white New England clam chowder with potato pieces. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-beef-broth",
+"prompt": "Professional studio product photograph of a clear glass measuring cup of clear dark brown beef broth. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-apple-juice",
+"prompt": "Professional studio product photograph of a clear glass of clear golden apple juice next to a red apple. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-animal-crackers",
+"prompt": "Professional studio product photograph of a heap of plain golden animal-shaped crackers. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-pinto",
+"prompt": "Professional studio product photograph of a small white bowl of speckled tan pinto beans. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-strawberries",
+"prompt": "Professional studio product photograph of a small white bowl of whole red strawberries. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-cooking-spray",
+"prompt": "Professional studio product photograph of a plain white unlabeled cooking oil spray can with a clear cap. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-garlic-bread",
+"prompt": "Professional studio product photograph of a halved garlic bread loaf with melted butter and herbs, toasted golden. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-tomato-sauce",
+"prompt": "Professional studio product photograph of a small white bowl of smooth red tomato sauce. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-shrimp-raw",
+"prompt": "Professional studio product photograph of a small heap of gray raw peeled shrimp with tails on. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-sourdough",
+"prompt": "Professional studio product photograph of a round crusty sourdough loaf with two slices cut. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-ravioli",
+"prompt": "Professional studio product photograph of a plate of plain square cheese ravioli. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-provolone-sliced",
+"prompt": "Professional studio product photograph of a small stack of round thin provolone cheese slices. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-egg-noodles",
+"prompt": "Professional studio product photograph of a heap of dry wide curly egg noodles. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-almond-butter",
+"prompt": "Professional studio product photograph of a plain unlabeled glass jar of light brown almond butter with a few almonds. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-wheat-bread",
+"prompt": "Professional studio product photograph of a sliced loaf of soft whole wheat sandwich bread. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-hot-dog-buns",
+"prompt": "Professional studio product photograph of four plain soft white hot dog buns. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-chickpeas",
+"prompt": "Professional studio product photograph of a small white bowl of beige chickpeas (garbanzo beans). Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-sunflower-kernels",
+"prompt": "Professional studio product photograph of a small heap of shelled sunflower seed kernels. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-pecan-pieces",
+"prompt": "Professional studio product photograph of a heap of chopped pecan pieces. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-mozzarella-block",
+"prompt": "Professional studio product photograph of a plain white block of low-moisture mozzarella cheese with a slice cut. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-mango-chunks",
+"prompt": "Professional studio product photograph of a small white bowl of bright orange-yellow mango chunks. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-biscuits",
+"prompt": "Professional studio product photograph of a stack of three golden flaky baked buttermilk biscuits. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-instant-oatmeal",
+"prompt": "Professional studio product photograph of a white bowl of plain cooked oatmeal. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-turkey-bacon",
+"prompt": "Professional studio product photograph of several strips of cooked turkey bacon on a white plate. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-pepper-jack",
+"prompt": "Professional studio product photograph of a block of white pepper jack cheese with red and green pepper pieces and two slices cut. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-white-fish",
+"prompt": "Professional studio product photograph of three raw white fish fillets on a white plate. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-minestrone",
+"prompt": "Professional studio product photograph of a white bowl of minestrone soup with beans, vegetables and small pasta. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-poultry-gravy",
+"prompt": "Professional studio product photograph of a white gravy boat of smooth golden poultry gravy. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-cream-cheese-tub",
+"prompt": "Professional studio product photograph of a plain white open round tub of white cream cheese spread. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-pita-chips",
+"prompt": "Professional studio product photograph of a bowl of golden toasted pita chips. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-goat-cheese",
+"prompt": "Professional studio product photograph of a plain white log of soft goat cheese with two slices cut. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-colby-jack",
+"prompt": "Professional studio product photograph of a block of marbled orange and white colby jack cheese with two slices cut. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-mushrooms-sliced",
+"prompt": "Professional studio product photograph of a small white bowl of canned sliced beige mushrooms. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-chocolate-milk",
+"prompt": "Professional studio product photograph of a tall clear glass of chocolate milk. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-angel-hair",
+"prompt": "Professional studio product photograph of a bundle of very thin dry angel hair pasta strands. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-vinaigrette",
+"prompt": "Professional studio product photograph of a small clear glass cruet of dark balsamic vinaigrette. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-refried-beans",
+"prompt": "Professional studio product photograph of a small white bowl of smooth brown refried beans. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-blue-cheese-crumbles",
+"prompt": "Professional studio product photograph of a small heap of crumbled blue cheese. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-artichoke",
+"prompt": "Professional studio product photograph of a small white bowl of quartered pale green artichoke hearts. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-fruit-snacks",
+"prompt": "Professional studio product photograph of a heap of small colorful soft fruit-shaped gummy fruit snacks. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-cranberries-dried",
+"prompt": "Professional studio product photograph of a small heap of dark red dried cranberries. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-pistachios",
+"prompt": "Professional studio product photograph of a heap of roasted pistachios in their open shells. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-smoked-salmon",
+"prompt": "Professional studio product photograph of thin folded slices of orange smoked salmon on a white plate. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-sliced-carrots",
+"prompt": "Professional studio product photograph of a small white bowl of round orange carrot slices. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-tofu",
+"prompt": "Professional studio product photograph of a plain white block of tofu with a few cubes cut. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-pretzel-sticks",
+"prompt": "Professional studio product photograph of a heap of thin brown salted pretzel sticks. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-croutons",
+"prompt": "Professional studio product photograph of a bowl of golden seasoned bread croutons. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-cream-mushroom",
+"prompt": "Professional studio product photograph of a white bowl of creamy beige mushroom soup with mushroom slices. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-farfalle",
+"prompt": "Professional studio product photograph of a heap of dry farfalle bow tie pasta. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-tortellini",
+"prompt": "Professional studio product photograph of a bowl of plain cheese tortellini. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-mandarins",
+"prompt": "Professional studio product photograph of a small white bowl of peeled mandarin orange segments. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-coconut-water",
+"prompt": "Professional studio product photograph of a clear glass of clear coconut water next to a halved coconut. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-fresh-mozzarella",
+"prompt": "Professional studio product photograph of a white ball of fresh mozzarella with two slices cut, on a small white plate. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-pineapple-chunks",
+"prompt": "Professional studio product photograph of a small white bowl of yellow pineapple chunks. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-black-beans",
+"prompt": "Professional studio product photograph of a small white bowl of shiny black beans. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-pasta-shells",
+"prompt": "Professional studio product photograph of a heap of dry medium shell pasta. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-parmesan-grated",
+"prompt": "Professional studio product photograph of a small glass bowl of finely grated parmesan cheese. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-feta",
+"prompt": "Professional studio product photograph of a small heap of crumbled white feta cheese. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-chia",
+"prompt": "Professional studio product photograph of a small white bowl full of black and gray chia seeds. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-mini-pancakes",
+"prompt": "Professional studio product photograph of a stack of plain small golden pancakes on a white plate. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-tuna-steaks",
+"prompt": "Professional studio product photograph of two raw deep red tuna steaks on a white plate. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-chili-bowl",
+"prompt": "Professional studio product photograph of a white bowl of thick red chili with beans. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-cereal-bars",
+"prompt": "Professional studio product photograph of three soft-baked cereal bars with red strawberry filling, one broken open. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-brownie-bites",
+"prompt": "Professional studio product photograph of several small round fudgy chocolate brownie bites. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-powdered-sugar",
+"prompt": "Professional studio product photograph of a small heap of fine white powdered sugar with a small sieve. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-evaporated-milk",
+"prompt": "Professional studio product photograph of an open plain unlabeled silver can next to a small white pitcher of creamy milk. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-ricotta",
+"prompt": "Professional studio product photograph of a white bowl of fluffy white ricotta cheese. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-cream-cheese-block",
+"prompt": "Professional studio product photograph of a plain rectangular block of white cream cheese with a slice cut. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-asparagus",
+"prompt": "Professional studio product photograph of a neat bundle of green asparagus spears. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-oyster-crackers",
+"prompt": "Professional studio product photograph of a bowl of tiny round oyster crackers. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-brown-rice",
+"prompt": "Professional studio product photograph of a small white bowl of dry long grain brown rice. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-lasagna-noodles",
+"prompt": "Professional studio product photograph of a stack of dry wavy-edged lasagna noodle sheets. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-corn-cob",
+"prompt": "Professional studio product photograph of two ears of cooked yellow corn on the cob. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-dinner-rolls",
+"prompt": "Professional studio product photograph of a cluster of six soft golden baked dinner rolls. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-pizza-cheese",
+"prompt": "Professional studio product photograph of a whole round cheese pizza with tomato sauce and golden melted cheese, no toppings. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-alfredo",
+"prompt": "Professional studio product photograph of a plain unlabeled clear glass jar of creamy white alfredo sauce. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-prunes",
+"prompt": "Professional studio product photograph of a small heap of dark pitted prunes. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-riced-cauliflower",
+"prompt": "Professional studio product photograph of a small white bowl of white riced cauliflower. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-kalamata",
+"prompt": "Professional studio product photograph of a small white bowl of pitted dark purple kalamata olives. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-crushed-tomatoes",
+"prompt": "Professional studio product photograph of a small white bowl of chunky crushed red tomatoes. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-cream-chicken",
+"prompt": "Professional studio product photograph of a white bowl of thick pale creamy chicken soup. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-texas-toast",
+"prompt": "Professional studio product photograph of four thick slices of golden garlic Texas toast. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-vegetable-broth",
+"prompt": "Professional studio product photograph of a clear glass measuring cup of clear orange-brown vegetable broth. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-tomato-soup",
+"prompt": "Professional studio product photograph of a white bowl of smooth red tomato soup. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-mango-dried",
+"prompt": "Professional studio product photograph of a small heap of dried orange mango slices. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-honey-roasted-peanuts",
+"prompt": "Professional studio product photograph of a heap of glossy golden honey roasted peanuts. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-split-peas",
+"prompt": "Professional studio product photograph of a small heap of dry green split peas. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-raisin-bran",
+"prompt": "Professional studio product photograph of a white bowl of brown bran flakes cereal with raisins. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-whole-tomatoes",
+"prompt": "Professional studio product photograph of a small white bowl of whole peeled red plum tomatoes in juice. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-pears",
+"prompt": "Professional studio product photograph of a small white bowl of peeled canned pear halves. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-almonds-slivered",
+"prompt": "Professional studio product photograph of a heap of pale blanched slivered almonds. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-italian-sausage",
+"prompt": "Professional studio product photograph of five raw red-pink Italian sausage links on a white plate. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-roasted-peppers",
+"prompt": "Professional studio product photograph of a small white bowl of peeled roasted red bell pepper strips. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-pepperoni",
+"prompt": "Professional studio product photograph of a small stack of round red pepperoni slices. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-almonds-sliced",
+"prompt": "Professional studio product photograph of a heap of thin sliced almonds. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-pecans",
+"prompt": "Professional studio product photograph of a heap of shelled pecan halves. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-american-slices",
+"prompt": "Professional studio product photograph of a small stack of square orange American cheese slices. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-seasoned-salt",
+"prompt": "Professional studio product photograph of a small heap of orange-pink seasoned salt. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-lemon-juice",
+"prompt": "Professional studio product photograph of a small clear glass pitcher of pale yellow lemon juice next to a cut lemon. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-enchilada-sauce",
+"prompt": "Professional studio product photograph of a small white bowl of smooth red enchilada sauce. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-raisins",
+"prompt": "Professional studio product photograph of a small heap of dark brown raisins. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-penne",
+"prompt": "Professional studio product photograph of a heap of dry ridged penne pasta tubes. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-graham-crackers",
+"prompt": "Professional studio product photograph of a stack of brown rectangular graham crackers. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-condensed-milk",
+"prompt": "Professional studio product photograph of thick cream-colored sweetened condensed milk dripping from a spoon into a small glass bowl. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-pumpkin-pie",
+"prompt": "Professional studio product photograph of a whole baked pumpkin pie with one slice cut. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-ice-cream-cones",
+"prompt": "Professional studio product photograph of a stack of plain empty golden cake cones. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-cold-brew",
+"prompt": "Professional studio product photograph of a clear glass of black iced cold brew coffee. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-salmon-burgers",
+"prompt": "Professional studio product photograph of four raw pink salmon burger patties on a white plate. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-coconut-oil",
+"prompt": "Professional studio product photograph of a plain unlabeled glass jar of solid white coconut oil next to a piece of coconut. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-canned-potatoes",
+"prompt": "Professional studio product photograph of a small white bowl of small peeled whole white potatoes and potato slices. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-brown-sugar",
+"prompt": "Professional studio product photograph of a small white bowl of moist light brown sugar. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-almond-milk",
+"prompt": "Professional studio product photograph of a clear glass of white almond milk next to a few whole almonds. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-tomato-paste",
+"prompt": "Professional studio product photograph of a small white bowl of thick dark red tomato paste. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-pretzel-rods",
+"prompt": "Professional studio product photograph of a bundle of thick brown salted pretzel rods. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-pork-tenderloin",
+"prompt": "Professional studio product photograph of a raw pork tenderloin on a white plate. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-brussels",
+"prompt": "Professional studio product photograph of a small white bowl of whole green Brussels sprouts. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-roast-beef",
+"prompt": "Professional studio product photograph of a fan of thin pink slices of deli roast beef. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-meat-sticks",
+"prompt": "Professional studio product photograph of a bundle of thin smoked beef snack sticks. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-rotini",
+"prompt": "Professional studio product photograph of a heap of dry spiral rotini pasta. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-naan",
+"prompt": "Professional studio product photograph of a stack of three oval naan flatbreads with brown spots. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-dates",
+"prompt": "Professional studio product photograph of a small heap of glossy brown whole dates. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-chicken-thighs",
+"prompt": "Professional studio product photograph of four raw boneless skinless chicken thighs on a white plate. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-thousand-island",
+"prompt": "Professional studio product photograph of a small white bowl of creamy pink-orange thousand island dressing. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-shrimp-breaded",
+"prompt": "Professional studio product photograph of a small heap of golden breaded fried butterfly shrimp. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-cinnamon-rolls",
+"prompt": "Professional studio product photograph of three cinnamon rolls with white icing. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-rice-cakes",
+"prompt": "Professional studio product photograph of a stack of round plain puffed rice cakes. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-garlic-onion-powder",
+"prompt": "Professional studio product photograph of a small heap of fine pale cream-colored powder next to a garlic bulb and a small onion. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-capers",
+"prompt": "Professional studio product photograph of a small white bowl of small green capers. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-balsamic",
+"prompt": "Professional studio product photograph of a small plain clear glass bottle of dark balsamic vinegar. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-saltines",
+"prompt": "Professional studio product photograph of a stack of square white saltine crackers with small holes. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-russet-potatoes",
+"prompt": "Professional studio product photograph of three whole brown russet potatoes. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-potstickers",
+"prompt": "Professional studio product photograph of six pan-fried potstickers on a white plate. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-pork-chops-raw",
+"prompt": "Professional studio product photograph of three raw pink boneless pork chops on a white plate. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-ice-cream-sandwich",
+"prompt": "Professional studio product photograph of a stack of three rectangular vanilla ice cream sandwiches with dark chocolate wafers. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-hash-browns",
+"prompt": "Professional studio product photograph of a white plate of golden crispy shredded hash brown potatoes. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-applesauce-pouch",
+"prompt": "Professional studio product photograph of a plain unlabeled white squeeze pouch with a cap next to a small bowl of applesauce. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-tortilla-soup",
+"prompt": "Professional studio product photograph of a white bowl of red chicken tortilla soup topped with tortilla strips. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-sub-rolls",
+"prompt": "Professional studio product photograph of three long soft white sub sandwich rolls. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-green-chiles",
+"prompt": "Professional studio product photograph of a small white bowl of diced green chiles. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-ground-pork",
+"prompt": "Professional studio product photograph of a neat mound of raw pink ground pork on a white tray. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-baguette",
+"prompt": "Professional studio product photograph of two crusty golden French baguettes. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-pumpkin-seeds",
+"prompt": "Professional studio product photograph of a heap of green shelled pumpkin seeds (pepitas). Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-gnocchi",
+"prompt": "Professional studio product photograph of a small heap of ridged potato gnocchi. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-baby-spinach",
+"prompt": "Professional studio product photograph of a heap of fresh green baby spinach leaves. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-eggs",
+"prompt": "Professional studio product photograph of an open plain gray cardboard carton of twelve white eggs. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-corn-tortillas",
+"prompt": "Professional studio product photograph of a stack of small round yellow corn tortillas. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-coconut-milk",
+"prompt": "Professional studio product photograph of a small white bowl of white coconut milk next to a halved coconut. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-breakfast-patties",
+"prompt": "Professional studio product photograph of four round browned breakfast sausage patties on a white plate. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-pesto",
+"prompt": "Professional studio product photograph of a small glass jar of green basil pesto. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-corned-beef",
+"prompt": "Professional studio product photograph of a fan of thin pink-red slices of deli corned beef. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-cheese-crackers",
+"prompt": "Professional studio product photograph of a heap of small square orange baked cheddar cheese crackers. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-butter-cookies",
+"prompt": "Professional studio product photograph of a small stack of round golden butter shortbread cookies. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-white-corn-tortillas",
+"prompt": "Professional studio product photograph of a stack of small round pale white corn tortillas. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-soy-milk",
+"prompt": "Professional studio product photograph of a clear glass of creamy soy milk next to a few soybeans. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-lentil-soup",
+"prompt": "Professional studio product photograph of a white bowl of brown lentil soup with carrot pieces. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-teriyaki",
+"prompt": "Professional studio product photograph of a small white bowl of glossy dark brown teriyaki sauce. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-pita",
+"prompt": "Professional studio product photograph of a stack of round plain white pita breads. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-grape-juice",
+"prompt": "Professional studio product photograph of a clear glass of dark purple grape juice next to a few grapes. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-vanilla-wafers",
+"prompt": "Professional studio product photograph of a heap of small round golden vanilla wafer cookies. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-tartar",
+"prompt": "Professional studio product photograph of a small white bowl of creamy white tartar sauce with green pickle bits. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-grits",
+"prompt": "Professional studio product photograph of a white bowl of creamy cooked white grits with a pat of butter. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-barley",
+"prompt": "Professional studio product photograph of a small white bowl of dry pearled barley. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-pumpkin-puree",
+"prompt": "Professional studio product photograph of a small white bowl of smooth orange pumpkin puree. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-apple-pie",
+"prompt": "Professional studio product photograph of a whole baked lattice apple pie. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-french-toast-sticks",
+"prompt": "Professional studio product photograph of a stack of golden french toast sticks. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-cauliflower",
+"prompt": "Professional studio product photograph of a small white bowl of white cauliflower florets. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-chuck-roast",
+"prompt": "Professional studio product photograph of a raw boneless beef chuck roast with fat marbling on a white plate. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-quinoa",
+"prompt": "Professional studio product photograph of a small white bowl of dry pale quinoa. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-mozzarella-shredded",
+"prompt": "Professional studio product photograph of a heap of finely shredded white mozzarella cheese. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-hazelnut-spread",
+"prompt": "Professional studio product photograph of a plain unlabeled glass jar of smooth dark brown hazelnut cocoa spread with a few hazelnuts. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-pizza-bagels",
+"prompt": "Professional studio product photograph of six mini bagel halves topped with tomato sauce and melted cheese. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-cajun",
+"prompt": "Professional studio product photograph of a small heap of red-orange Cajun spice powder with small herb flecks. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-brie",
+"prompt": "Professional studio product photograph of a small wheel of brie cheese with a wedge cut out. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-vegetable-soup",
+"prompt": "Professional studio product photograph of a white bowl of vegetable soup with carrots, corn, peas and tomato broth. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-tamales",
+"prompt": "Professional studio product photograph of three tamales in corn husks, one unwrapped. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-plantain-chips",
+"prompt": "Professional studio product photograph of a bowl of thin yellow plantain chips. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-peanut-butter-cups",
+"prompt": "Professional studio product photograph of several milk chocolate peanut butter cups, one cut open. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-marmalade",
+"prompt": "Professional studio product photograph of a plain unlabeled glass jar of orange marmalade with peel pieces. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+},
+{
+"id": "k-crescent-rolls",
+"prompt": "Professional studio product photograph of three golden baked crescent rolls. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+}
+]
+}
