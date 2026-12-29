@@ -73,6 +73,15 @@ def defringe(rgb, a):
     """colour of the edge pixels from just inside the product, so no background colour shows in the soft edge"""
     s = max(rgb.shape[:2]) * 0.004; w = (a > 0.97).astype(np.float32); n = cv2.GaussianBlur(w, (0, 0), s); c = cv2.GaussianBlur(rgb.astype(np.float32) * w[..., None], (0, 0), s) / np.maximum(n, 1e-3)[..., None]
     k = ((a < 0.97) & (n > 0.02))[..., None]; return np.where(k, np.clip(c, 0, 255), rgb).astype(np.uint8)
+def text_angle(rgb, a, lim=16):
+    """lean of the printed lines: the turn at which rows of edges line up best (from Worker P2's fixpic.py)"""
+    h, w = a.shape; k = 400 / max(h, w); g = cv2.resize(cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY), (max(8, int(w * k)), max(8, int(h * k))), interpolation=cv2.INTER_AREA)
+    m = cv2.erode((cv2.resize(a, g.shape[::-1]) > .5).astype(np.uint8), np.ones((13, 13))); s = 440; pad = lambda x: cv2.copyMakeBorder(x, (s - x.shape[0]) // 2, s - x.shape[0] - (s - x.shape[0]) // 2, (s - x.shape[1]) // 2, s - x.shape[1] - (s - x.shape[1]) // 2, cv2.BORDER_CONSTANT)
+    e = np.abs(cv2.Sobel(g, cv2.CV_32F, 0, 1)) * m
+    if not m.any(): return 0.0, 0.0
+    e = pad(np.minimum(e, np.percentile(e[m > 0], 98)))
+    def sc(t): p = cv2.warpAffine(e, cv2.getRotationMatrix2D((s / 2, s / 2), t, 1), (s, s)).sum(1); return float(((p[1:] - p[:-1]) ** 2).sum())
+    A = np.arange(-lim, lim + .1, 1.); v = np.array([sc(t) for t in A]); b = A[v.argmax()]; B = np.arange(b - 1, b + 1.01, .25); u = np.array([sc(t) for t in B]); return float(B[u.argmax()]), float(u.max() / max(1e-6, np.median(v)))
 def compose(rgb, alpha, up="up", straighten=True, note=None):
     """rgb: crop of the photo (uint8), alpha: soft mask 0..1, up: where the top of the printed letters points"""
     note = {} if note is None else note
@@ -92,13 +101,17 @@ def compose(rgb, alpha, up="up", straighten=True, note=None):
                 W, Hh = (t + b) / 2, (l + r) / 2; pad = 0.03 * max(W, Hh); D = np.array([[pad, pad], [pad + W, pad], [pad + W, pad + Hh], [pad, pad + Hh]], np.float32)
                 rgb, a = warp(rgb, a, cv2.getPerspectiveTransform(q, D), (int(W + 2 * pad), int(Hh + 2 * pad)), True); done = True; note["squared"] = 1
         if not done:
-            (cx, cy), (rw, rh), ang = cv2.minAreaRect(H); ang = (ang + 45) % 90 - 45; rect = area / max(1, rw * rh); d = 0
-            if rect > 0.80 and 1.2 <= abs(ang) <= 20: d = ang
+            (cx, cy), (rw, rh), ang = cv2.minAreaRect(H); ang = (ang + 45) % 90 - 45; rect = area / max(1, rw * rh); o = None   # o: lean of the outline
+            if rect > 0.80: o = ang
             else:
                 ys, xs = np.where(m); C = np.cov(np.stack([xs, ys]).astype(np.float64)[:, ::max(1, len(xs) // 40000)]); ev, V = np.linalg.eigh(C); v = V[:, 1]
-                if ev[1] / ev[0] > 2.2:
-                    t = np.degrees(np.arctan2(v[1], v[0])); t = (t + 45) % 90 - 45
-                    if 1.5 <= abs(t) <= 20: d = t
+                if ev[1] / ev[0] > 2.2: o = (np.degrees(np.arctan2(v[1], v[0])) + 45) % 90 - 45
+            t, q = text_angle(rgb, a); note.update(outline=None if o is None else round(float(o), 1), text=round(t, 1), sure=round(q, 1)); d = 0
+            if o is not None and abs(o - t) <= 3.5 and q > 1.3: d = (o + t) / 2
+            elif o is not None and rect > 0.92 and abs(o) <= 20: d = o
+            elif o is None and q > 2.5 and abs(t) < 15: d = t
+            elif o is not None and q > 3.5 and abs(t) < 15 and abs(o) < 25: d = t
+            if abs(d) < 1.0: d = 0
             note["turn"] = round(float(d), 1)
             if d: rgb, a = rotate(rgb, a, d)
     x0, y0, x1, y1 = bbox(a > 0.5); p = 2; x0, y0, x1, y1 = max(0, x0 - p), max(0, y0 - p), min(a.shape[1], x1 + p), min(a.shape[0], y1 + p)

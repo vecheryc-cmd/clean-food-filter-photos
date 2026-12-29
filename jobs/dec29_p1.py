@@ -7,7 +7,7 @@ on white and judge the results. Qwen3.6-35B-A3B (Apache-2.0) looks and judges, B
 drawn. Output to the PRIVATE dataset: d29/<tag>_scores.json, d29/<tag>_<nnn>.zip (out/<code>_<n>.webp + log.json). Re-runs resume.
 --mode thumbs (cheap CPU machine) only downloads the small pictures into d29/thumbs_<tag>_<k>.zip."""
 import argparse, concurrent.futures as cf, io, json, os, re, sys, time, zipfile, threading
-os.environ.update(VLLM_WORKER_MULTIPROC_METHOD="spawn", VLLM_LOGGING_LEVEL="WARNING", HF_HUB_DISABLE_PROGRESS_BARS="1", TQDM_DISABLE="1", HF_XET_HIGH_PERFORMANCE="1")
+os.environ.update(VLLM_WORKER_MULTIPROC_METHOD="spawn", VLLM_LOGGING_LEVEL="WARNING", HF_HUB_DISABLE_PROGRESS_BARS="1", TQDM_DISABLE="1", HF_XET_HIGH_PERFORMANCE="1", OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1", MKL_NUM_THREADS="1")
 P = argparse.ArgumentParser()
 P.add_argument("--list", required=True); P.add_argument("--tag", required=True); P.add_argument("--base", required=True)   # raw URL of the jobs folder
 P.add_argument("--mode", default="full"); P.add_argument("--repo", default="DrNimbus/cff-photo-ai"); P.add_argument("--chunk", type=int, default=400)
@@ -117,6 +117,16 @@ why: at most 8 words."""
 def S(props): return dict(type="object", properties=props, required=list(props), additionalProperties=False)
 def E(*v): return dict(type="string", enum=list(v))
 BOOL = dict(type="boolean")
+HEAD = "This is a cut-out picture of a grocery product on plain white, for a supermarket's online catalogue. Be strict. "
+UPQ = "Look at the large printed words on this package. Is the picture the right way up, so that the words read normally from left to right? Answer yes or no."
+def PROBES(nm): return dict(
+    hand=HEAD + "Is any part of a real hand, finger, thumb, nail or skin visible at the edge of or over the product (not a drawing or photo printed on the pack)? Answer yes or no.",
+    bg=HEAD + "Is a leftover of the old surroundings visible next to the product: a patch of table, shelf, floor, cloth, wall, a shadow, a dark fringe or a second object? Answer yes or no.",
+    cut=HEAD + "Is a part of the package missing: a top, lid, corner, side or bottom cut off, a bite out of the outline, or only the label left of the whole package? Answer yes or no.",
+    front=HEAD + "Is this the front of the package, with the brand and the product name in large print? Answer yes or no.",
+    up=UPQ,
+    match=HEAD + f'Our record for it is "{nm}". Could this package be that product? Answer yes or no.',
+    score=HEAD + "How good does it look for a shop page, considering sharp print, brightness, clean smooth outline, whole package, standing straight, seen from the front? 5 = studio photo, 4 = good, 3 = passable, 2 = poor, 1 = awful. Answer with one digit.")
 SCHEMA_S = S(dict(view=E("front", "back", "side", "top", "label", "food", "none"), match=E("yes", "no", "unsure"), whole=BOOL, hand=E("none", "touching", "covering"), up=E("up", "down", "left", "right"),
                   bg=E("white", "plain", "clutter"), others=BOOL, lang=E("en", "fr", "es", "other"), q=dict(type="integer", minimum=1, maximum=10),
                   box=dict(type="array", items=dict(type="integer", minimum=0, maximum=1000), minItems=4, maxItems=4)))
@@ -175,12 +185,15 @@ def fake(schema):
 
 def main():
     import numpy as np, cv2, requests, multiprocessing as mp
-    if not A.fake: import torch
+    if not A.fake:
+        import torch; torch.set_num_threads(12)
+    cv2.setNumThreads(12)
+    if not A.fake: pass
     else: torch = None
     from PIL import Image, ImageOps
     from huggingface_hub import HfApi, hf_hub_download, hf_hub_url, get_token
     open("dec29_compose.py", "w").write(requests.get(A.base + "/dec29_compose.py", timeout=60).text); sys.path.insert(0, os.getcwd()); import dec29_compose as D
-    procs = cf.ProcessPoolExecutor(max(2, (os.cpu_count() or 4) - 2), mp_context=mp.get_context("spawn")); list(procs.map(abs, range(64)))
+    procs = cf.ProcessPoolExecutor(min(20, max(2, len(os.sched_getaffinity(0)))), mp_context=mp.get_context("spawn")); list(procs.map(abs, range(64)))
     T0 = time.time(); say = lambda *a: print(f"[{time.time() - T0:.0f}s]", *a, flush=True)
     api = HfApi(); have = set(api.list_repo_files(A.repo, repo_type="dataset")); items = list(requests.get(A.list, timeout=90).json().items())
     if A.only: w = set(requests.get(A.only, timeout=60).text.split()); items = [x for x in items if x[0] in w]
@@ -219,13 +232,23 @@ def main():
             try: r.append(json.loads(o.outputs[0].text))
             except Exception: r.append(None)
         return r
+    def quick(prompts, digit=()):
+        """one-word answers, kept as a probability (yes), or as the expected digit for the prompts in `digit`"""
+        import math
+        sp = SamplingParams(temperature=0, max_tokens=1, logprobs=12); ms = [[{"role": "user", "content": [{"type": "image_pil", "image_pil": im}, {"type": "text", "text": t}]}] for im, t in prompts]; r = []
+        for k, o in enumerate(llm.chat(ms, sp, use_tqdm=False, chat_template_kwargs={"enable_thinking": False})):
+            p = {}
+            for v in o.outputs[0].logprobs[0].values(): t = (v.decoded_token or "").strip().lower(); p[t] = p.get(t, 0) + math.exp(v.logprob)
+            if k in digit: s = sum(p.get(str(d), 0) for d in range(1, 6)); r.append(round(sum(d * p.get(str(d), 0) for d in range(1, 6)) / s, 2) if s > .2 else 0)
+            else: y, n = p.get("yes", 0), p.get("no", 0); r.append(round(y / (y + n), 3) if y + n > .2 else .5)
+        return r
     pic = lambda b: Image.open(io.BytesIO(b)).convert("RGB")
     title = lambda p: ((p["b"] + " ") if p["b"] and p["b"].lower() not in p["n"].lower() else "") + p["n"] + (f" ({p['q']})" if p.get("q") else "")
     if ft not in have and os.path.isdir(fc + "/flashinfer"):
         b = io.BytesIO(); t = tarfile.open(fileobj=b, mode="w"); t.add(fc + "/flashinfer", "flashinfer"); t.close(); up(ft, b.getvalue())
     BG = []; bgp = cf.ThreadPoolExecutor(2)
     # 1. look at every upload
-    if A.fake: ask = lambda prompts, schema, m: [fake(schema) for _ in prompts]
+    if A.fake: ask = lambda prompts, schema, m: [fake(schema) for _ in prompts]; quick = lambda prompts, digit=(): [4.2 if k in digit else .1 for k in range(len(prompts))]
     full = {}; pool = cf.ThreadPoolExecutor(A.workers)
     def fulls(c):
         """the best uploads at full size: from the bulk copy; the site itself (slow) only when the bulk copy has none of them"""
@@ -291,13 +314,22 @@ def main():
         birefnet(L); sam(L); t3 = time.time(); say(f"cut {t3 - t2:.0f}s")
         for d in L:
             for kk in "AB": d[kk] = (np.clip(d[kk], 0, 1) * 255).astype(np.uint8)
-        R = list(zip(L, procs.map(build, L, [SC[d["c"]][d["i"]]["up"] for d in L], chunksize=4))); t4 = time.time(); say(f"composed {t4 - t3:.0f}s"); Q = []
+        # which way up: each crop is shown at four turns; the most readable one wins
+        UPS = ["up", "right", "down", "left"]; Z = []
+        for d in L:
+            h, w = d["rgb"].shape[:2]; f = 384 / max(h, w); t = cv2.resize(d["rgb"], (max(28, int(w * f)), max(28, int(h * f))), interpolation=cv2.INTER_AREA); Z += [(Image.fromarray(np.ascontiguousarray(np.rot90(t, k))), UPQ) for k in range(4)]
+        pu = quick(Z)
+        for n, d in enumerate(L):
+            p = pu[4 * n:4 * n + 4]; g = UPS.index(SC[d["c"]][d["i"]]["up"]); b = int(np.argmax(p)); d["up"] = UPS[b if p[b] - p[g] > .12 else g]; d["pu"] = p
+        say(f"turns {time.time() - t3:.0f}s, changed", sum(d["up"] != SC[d["c"]][d["i"]]["up"] for d in L)); t3b = time.time()
+        R = list(zip(L, procs.map(build, L, [d["up"] for d in L], chunksize=4))); t4 = time.time(); say(f"composed {t4 - t3:.0f}s"); Q = []
         for d, (s, out) in R:
             for v, o, b, n in out: Q.append((d, v, o, b, n, Image.fromarray(s)))
-        J = ask([([s, Image.fromarray(o)], JUDGE.format(name=title(prod[d["c"]]))) for d, v, o, b, n, s in Q], SCHEMA_J, 170); t5 = time.time(); log = {c: dict(picks=PK[c], res=[]) for c in cs}
+        J = ask([([s, Image.fromarray(o)], JUDGE.format(name=title(prod[d["c"]]))) for d, v, o, b, n, s in Q], SCHEMA_J, 170); t5 = time.time(); say(f"judged {t5 - t4:.0f}s"); PR = [(Image.fromarray(o), list(PROBES(title(prod[d["c"]])).items())) for d, v, o, b, n, s in Q]
+        ps = [(im, q) for im, qq in PR for _, q in qq]; keys = [k for _, qq in PR for k, _ in qq]; ans = quick(ps, {n for n, k in enumerate(keys) if k == "score"}); m_ = len(PROBES("")); t5 = time.time(); log = {c: dict(picks=PK[c], res=[]) for c in cs}
         zb = io.BytesIO(); z = zipfile.ZipFile(zb, "w", zipfile.ZIP_STORED); by = {}
-        for (d, v, o, b, n, s), j in zip(Q, J):
-            fn = f"{d['c']}_{d['i']}_{v}"; log[d["c"]]["res"].append(dict(f=fn, id=d["i"], n=n, j=j, w=round(worth(j), 2), ok=bool(good(j)))); by[fn] = b
+        for z_, ((d, v, o, b, n, s), j) in enumerate(zip(Q, J)):
+            pr = dict(zip(keys[z_ * m_:(z_ + 1) * m_], ans[z_ * m_:(z_ + 1) * m_])); n["pu"] = d["pu"]; n["up"] = d["up"]; fn = f"{d['c']}_{d['i']}_{v}"; log[d["c"]]["res"].append(dict(f=fn, id=d["i"], n=n, j=j, p=pr, w=round(worth(j), 2), ok=bool(good(j)))); by[fn] = b
         for c in cs: log[c]["res"].sort(key=lambda r: -r["w"])
         for c in cs:
             for r in (log[c]["res"] if A.masks else log[c]["res"][:2]): z.writestr(f"out/{r['f']}.webp", by[r["f"]])
