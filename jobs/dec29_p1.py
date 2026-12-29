@@ -161,6 +161,8 @@ def main():
                 if c in prod: T.setdefault(c, {})[i] = z.read(n)
         for c, r in ex.map(lambda kv: thumbs(*kv), [kv for kv in items if kv[0] not in T]): T[c] = r
     th = threading.Thread(target=load_thumbs); th.start()
+    import tarfile; fc = os.path.expanduser("~/.cache"); ft = "d29/flashinfer_cache.tar"   # compiled kernels from an earlier run: 90 s less at the start
+    if ft in have: tarfile.open(hf_hub_download(A.repo, ft, repo_type="dataset")).extractall(fc, filter="data"); say("kernels restored")
     CUT = {}
     def cutters():
         from transformers import AutoModelForImageSegmentation, Sam2Processor, Sam2Model
@@ -179,6 +181,8 @@ def main():
         return r
     pic = lambda b: Image.open(io.BytesIO(b)).convert("RGB")
     title = lambda p: ((p["b"] + " ") if p["b"] and p["b"].lower() not in p["n"].lower() else "") + p["n"] + (f" ({p['q']})" if p.get("q") else "")
+    if ft not in have and os.path.isdir(fc + "/flashinfer"):
+        b = io.BytesIO(); t = tarfile.open(fileobj=b, mode="w"); t.add(fc + "/flashinfer", "flashinfer"); t.close(); up(ft, b.getvalue())
     # 1. look at every upload
     sf = f"d29/{A.tag}_scores.json"; SC = json.loads(open(hf_hub_download(A.repo, sf, repo_type="dataset")).read()) if sf in have else {}; full = {}; pool = cf.ThreadPoolExecutor(A.workers)
     def big(c, i):
