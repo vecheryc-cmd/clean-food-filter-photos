@@ -317,7 +317,7 @@ def main():
         # which way up: each crop is shown at four turns; the most readable one wins
         UPS = ["up", "right", "down", "left"]; Z = []
         for d in L:
-            h, w = d["rgb"].shape[:2]; f = 384 / max(h, w); t = cv2.resize(d["rgb"], (max(28, int(w * f)), max(28, int(h * f))), interpolation=cv2.INTER_AREA); Z += [(Image.fromarray(np.ascontiguousarray(np.rot90(t, k))), UPQ) for k in range(4)]
+            h, w = d["rgb"].shape[:2]; f_ = 384 / max(h, w); sm = cv2.resize(d["rgb"], (max(28, int(w * f_)), max(28, int(h * f_))), interpolation=cv2.INTER_AREA); Z += [(Image.fromarray(np.ascontiguousarray(np.rot90(sm, k))), UPQ) for k in range(4)]
         pu = quick(Z)
         for n, d in enumerate(L):
             p = pu[4 * n:4 * n + 4]; g = UPS.index(SC[d["c"]][d["i"]]["up"]); b = int(np.argmax(p)); d["up"] = UPS[b if p[b] - p[g] > .12 else g]; d["pu"] = p
