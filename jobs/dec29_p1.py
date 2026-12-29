@@ -315,7 +315,7 @@ def main():
         if name in done: continue
         if time.time() - T0 > A.minutes * 60: say("time up, run again"); break
         kk_ = k // A.chunk; look(A.tag, sum(parts[kk_:kk_ + 2], []), SC, T, th, want)   # this part and the next one, so that its full pictures come down meanwhile
-        cs = codes[k:k + A.chunk]; t = time.time(); G = {c: full.pop(c).result() for c in cs}; ta = time.time(); REF = {}
+        cs = codes[k:k + A.chunk]; t = time.time(); want([c for c in cs if c not in full]); G = {c: full.pop(c).result() for c in cs}; ta = time.time(); REF = {}
         for c in cs:
             G[c], r_ = G[c]
             try: REF[c] = pic(r_) if r_ else None
