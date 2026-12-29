@@ -12,7 +12,7 @@ P.add_argument("--list", required=True); P.add_argument("--tag", required=True);
 P.add_argument("--mode", default="full"); P.add_argument("--repo", default="DrNimbus/cff-photo-ai"); P.add_argument("--chunk", type=int, default=400)
 P.add_argument("--top", type=int, default=3); P.add_argument("--maxup", type=int, default=40); P.add_argument("--start", type=int, default=0); P.add_argument("--n", type=int, default=0)
 P.add_argument("--masks", action="store_true"); P.add_argument("--minutes", type=float, default=55); P.add_argument("--model", default="Qwen/Qwen3.6-35B-A3B-FP8"); P.add_argument("--workers", type=int, default=16)
-P.add_argument("--util", type=float, default=0.62); P.add_argument("--only", default="")   # --only: file with barcodes
+P.add_argument("--util", type=float, default=0.62); P.add_argument("--eager", action="store_true"); P.add_argument("--only", default="")   # --only: file with barcodes
 A = P.parse_args() if __name__ == "__main__" or "--list" in sys.argv else P.parse_args(["--list", "", "--tag", "", "--base", ""])
 OFF = "https://images.openfoodfacts.org/images/products/"
 S3 = "https://openfoodfacts-images.s3.eu-west-3.amazonaws.com/data/"   # Open Food Facts' own copy for bulk use (AWS open data)
@@ -161,10 +161,15 @@ def main():
                 if c in prod: T.setdefault(c, {})[i] = z.read(n)
         for c, r in ex.map(lambda kv: thumbs(*kv), [kv for kv in items if kv[0] not in T]): T[c] = r
     th = threading.Thread(target=load_thumbs); th.start()
+    CUT = {}
+    def cutters():
+        from transformers import AutoModelForImageSegmentation, Sam2Processor, Sam2Model
+        CUT["m"] = (AutoModelForImageSegmentation.from_pretrained("ZhengPeng7/BiRefNet", trust_remote_code=True).to("cuda").eval().half(),
+                    Sam2Processor.from_pretrained("facebook/sam2.1-hiera-large"), Sam2Model.from_pretrained("facebook/sam2.1-hiera-large", dtype=torch.bfloat16).to("cuda").eval())
     from vllm import LLM, SamplingParams
     from vllm.sampling_params import StructuredOutputsParams
-    llm = LLM(model=A.model, max_model_len=4096, gpu_memory_utilization=A.util, limit_mm_per_prompt={"image": 2, "video": 0}, max_num_seqs=256, enable_prefix_caching=True, mm_processor_cache_gb=0, seed=1)
-    say("model ready")
+    llm = LLM(model=A.model, max_model_len=4096, gpu_memory_utilization=A.util, limit_mm_per_prompt={"image": 2, "video": 0}, max_num_seqs=256, enable_prefix_caching=True, mm_processor_cache_gb=0, seed=1, enforce_eager=A.eager)
+    say("model ready"); tc = threading.Thread(target=cutters); tc.start()
     def ask(prompts, schema, maxtok):
         sp = SamplingParams(temperature=0, max_tokens=maxtok, structured_outputs=StructuredOutputsParams(json=schema))
         ms = [[{"role": "user", "content": [{"type": "image_pil", "image_pil": im} for im in ims] + [{"type": "text", "text": t}]}] for ims, t in prompts]; r = []
@@ -202,9 +207,7 @@ def main():
     flush(); th.join()
     if todo: up(sf, json.dumps(SC).encode())
     # 2. cut out
-    from transformers import AutoModelForImageSegmentation, Sam2Processor, Sam2Model
-    BR = AutoModelForImageSegmentation.from_pretrained("ZhengPeng7/BiRefNet", trust_remote_code=True).to("cuda").eval().half()
-    SP = Sam2Processor.from_pretrained("facebook/sam2.1-hiera-large"); SM = Sam2Model.from_pretrained("facebook/sam2.1-hiera-large", dtype=torch.bfloat16).to("cuda").eval(); say("cutters ready")
+    tc.join(); BR, SP, SM = CUT["m"]; say("cutters ready")
     MEAN = torch.tensor([0.485, 0.456, 0.406], device="cuda").view(1, 3, 1, 1); STD = torch.tensor([0.229, 0.224, 0.225], device="cuda").view(1, 3, 1, 1)
     def crop(c, i):
         """the package and a little around it, 1400 px at most"""
