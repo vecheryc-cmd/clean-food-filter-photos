@@ -11,6 +11,10 @@ replaced with white by an open-source cutout model (U²-Net). Nothing on the pac
   `https://world.openfoodfacts.org/product/<barcode>`.
 - **Layout:** `p/<first 3 digits of the barcode>/<barcode>.webp`, 400 px square, white background.
 
+- **Second round (`p2/`, 29 December 2026):** the same product photos again, 800 px square on plain white, turned upright,
+  straightened and closer to the frame. Same originals, same licence (CC BY-SA 3.0, Open Food Facts contributors), same naming:
+  `p2/<first 3 digits of the barcode>/<barcode>.webp`. Nothing was drawn or generated; the change is background, angle, crop and light.
+
 ## Loose produce (`produce/`)
 
 Photos of loose fruit, vegetables and herbs for the app's "Standard buys" list, one per kind of produce (and per
