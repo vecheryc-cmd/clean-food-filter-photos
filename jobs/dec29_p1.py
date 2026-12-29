@@ -119,14 +119,18 @@ def E(*v): return dict(type="string", enum=list(v))
 BOOL = dict(type="boolean")
 HEAD = "This is a cut-out picture of a grocery product on plain white, for a supermarket's online catalogue. Be strict. "
 UPQ = "Look at the large printed words on this package. Is the picture the right way up, so that the words read normally from left to right? Answer yes or no."
-def PROBES(nm): return dict(
+PROBE1 = dict(
+    cut=HEAD + "Is a part of the package missing: a top, lid, corner, side or bottom cut off, a bite or hole in it, or only the label left of the whole package? Answer yes or no.",
+    score=HEAD + "How good does it look for a shop page, considering sharp print, brightness, clean smooth outline, whole package, standing straight, seen from the front? 5 = studio photo, 4 = good, 3 = passable, 2 = poor, 1 = awful. Answer with one digit.")
+def PROBE2(nm): return dict(
     hand=HEAD + "Is any part of a real hand, finger, thumb, nail or skin visible at the edge of or over the product (not a drawing or photo printed on the pack)? Answer yes or no.",
     bg=HEAD + "Is a leftover of the old surroundings visible next to the product: a patch of table, shelf, floor, cloth, wall, a shadow, a dark fringe or a second object? Answer yes or no.",
-    cut=HEAD + "Is a part of the package missing: a top, lid, corner, side or bottom cut off, a bite out of the outline, or only the label left of the whole package? Answer yes or no.",
     front=HEAD + "Is this the front of the package, with the brand and the product name in large print? Answer yes or no.",
-    up=UPQ,
-    match=HEAD + f'Our record for it is "{nm}". Could this package be that product? Answer yes or no.',
-    score=HEAD + "How good does it look for a shop page, considering sharp print, brightness, clean smooth outline, whole package, standing straight, seen from the front? 5 = studio photo, 4 = good, 3 = passable, 2 = poor, 1 = awful. Answer with one digit.")
+    open=HEAD + "Has the package been opened or partly used: lid off, seal torn, half empty, food taken out? Answer yes or no.",
+    match=HEAD + f'Our record for it is "{nm}". Could this package be that product? Answer yes or no.')
+SAMEQ = "Picture 1 shows the package of a product as it is sold now. Picture 2 is a cut-out picture for a shop page. Do both show the same package design, with the same label artwork (angle, light, size and background do not matter)? Answer yes or no."
+def weigh1(p, n): return p["score"] - p["cut"] - 2 * max(0, .92 - n.get("solid", 1)) - (.15 if n["k"] == "H" else 0) - .5 * sum(n["cut"])
+def weigh(p, n): return round(weigh1(p, n) - 1.5 * p["hand"] - .8 * p["bg"] - 1.5 * (1 - p["front"]) - .6 * p["open"] - .3 * (1 - p["match"]) + .5 * p.get("same", 0) - (.3 if n.get("scale", 1) > 1.6 else 0) - (.4 if max(n["pu"]) < .3 else 0), 2)
 SCHEMA_S = S(dict(view=E("front", "back", "side", "top", "label", "food", "none"), match=E("yes", "no", "unsure"), whole=BOOL, hand=E("none", "touching", "covering"), up=E("up", "down", "left", "right"),
                   bg=E("white", "plain", "clutter"), others=BOOL, lang=E("en", "fr", "es", "other"), q=dict(type="integer", minimum=1, maximum=10),
                   box=dict(type="array", items=dict(type="integer", minimum=0, maximum=1000), minItems=4, maxItems=4)))
@@ -171,12 +175,12 @@ def build(d, up_):
     """two outlines -> one or two finished pictures; runs in its own process"""
     import numpy as np, cv2; cv2.setNumThreads(1); sys.path.insert(0, os.getcwd()); import dec29_compose as D
     from PIL import Image
-    out = []; a, b = d["A"].astype(np.float32) / 255, d["B"].astype(np.float32) / 255; ma, mb = a > .5, b > .5; iou = (ma & mb).sum() / max(1, (ma | mb).sum())
-    for k, m in ([("AB", (a + b) / 2)] if iou > .965 else [("A", a), ("B", b)]):
+    out = []; V, iou = D.variants(d["A"].astype(np.float32) / 255, d["B"].astype(np.float32) / 255, d["hand"])
+    for k, m in V:
         n = dict(iou=round(float(iou), 3), px=int(d["px"]), k=k); mm = m > .5; e = [mm[:, :2].any(1).mean(), mm[:2].any(0).mean(), mm[:, -2:].any(1).mean(), mm[-2:].any(0).mean()]; n["cut"] = [round(float(v), 2) if s else 0 for v, s in zip(e, d["sides"])]
         try: o = D.compose(d["rgb"], m, up_, note=n)
         except Exception as x: o = None; n["err"] = repr(x)[:80]
-        if o is not None: out.append((k, np.asarray(Image.fromarray(o).resize((640, 640), Image.LANCZOS)), enc(o), n))
+        if o is not None: out.append((k, np.asarray(Image.fromarray(o).resize((576, 576), Image.LANCZOS)), enc(o), n))
     s = Image.fromarray(np.ascontiguousarray(np.rot90(d["rgb"], {"left": 3, "right": 1, "down": 2}.get(up_, 0)))); s.thumbnail((448, 448)); return np.asarray(s), out
 
 def fake(schema):
@@ -235,7 +239,7 @@ def main():
     def quick(prompts, digit=()):
         """one-word answers, kept as a probability (yes), or as the expected digit for the prompts in `digit`"""
         import math
-        sp = SamplingParams(temperature=0, max_tokens=1, logprobs=12); ms = [[{"role": "user", "content": [{"type": "image_pil", "image_pil": im}, {"type": "text", "text": t}]}] for im, t in prompts]; r = []
+        sp = SamplingParams(temperature=0, max_tokens=1, logprobs=12); ms = [[{"role": "user", "content": [{"type": "image_pil", "image_pil": i} for i in (im if isinstance(im, tuple) else (im,))] + [{"type": "text", "text": t}]}] for im, t in prompts]; r = []
         for k, o in enumerate(llm.chat(ms, sp, use_tqdm=False, chat_template_kwargs={"enable_thinking": False})):
             p = {}
             for v in o.outputs[0].logprobs[0].values(): t = (v.decoded_token or "").strip().lower(); p[t] = p.get(t, 0) + math.exp(v.logprob)
@@ -248,7 +252,7 @@ def main():
         b = io.BytesIO(); t = tarfile.open(fileobj=b, mode="w"); t.add(fc + "/flashinfer", "flashinfer"); t.close(); up(ft, b.getvalue())
     BG = []; bgp = cf.ThreadPoolExecutor(2)
     # 1. look at every upload
-    if A.fake: ask = lambda prompts, schema, m: [fake(schema) for _ in prompts]; quick = lambda prompts, digit=(): [4.2 if k in digit else .1 for k in range(len(prompts))]
+    if A.fake: ask = lambda prompts, schema, m: [fake(schema) for _ in prompts]; quick = lambda prompts, digit=(): [4.2 if k in digit else .1 if k % 7 else .9 for k in range(len(prompts))]
     full = {}; pool = cf.ThreadPoolExecutor(A.workers)
     def fulls(c):
         """the best uploads at full size: from the bulk copy; the site itself (slow) only when the bulk copy has none of them"""
@@ -258,7 +262,8 @@ def main():
             b = bulk(urls(c, p, i)[1])
             if b: out.append((v, i, b))
         if not out and R: v, i = R[0]; b = get(urls(c, p, i)[1], 2) or get(urls(c, p, i)[0], 2); out = [(v, i, b)] if b else []
-        return out
+        T_ = {x[0]: x[3] for x in p["u"]}; F = sorted((i for i in p["f"] if i in T_), key=lambda i: T_[i]); ref = bulk(urls(c, p, F[-1])[0]) if F and out else None   # the front picture people chose last: the design sold now
+        return out, ref
     done = {f for f in have if re.fullmatch(rf"d29/{re.escape(A.tag)}_\d+\.zip", f)}
     def want(cs):
         for c in cs: full[c] = pool.submit(fulls, c)
@@ -307,7 +312,12 @@ def main():
         name = f"d29/{A.tag}_{(A.start + k) // A.chunk:03d}.zip"
         if name in done: continue
         if time.time() - T0 > A.minutes * 60: say("time up, run again"); break
-        cs = codes[k:k + A.chunk]; t = time.time(); G = {c: full.pop(c).result() for c in cs}; ta = time.time(); jobs = [(c, i, b, SC[c][i]["box"]) for c in cs for _, i, b in G[c]]
+        cs = codes[k:k + A.chunk]; t = time.time(); G = {c: full.pop(c).result() for c in cs}; ta = time.time(); REF = {}
+        for c in cs:
+            G[c], r_ = G[c]
+            try: REF[c] = pic(r_) if r_ else None
+            except Exception: REF[c] = None
+        jobs = [(c, i, b, SC[c][i]["box"]) for c in cs for _, i, b in G[c]]
         PK = {c: [(v, i) for v, i, _ in G[c]] for c in cs}; L = [d for d in (procs.map(crop, *zip(*jobs), chunksize=4) if jobs else []) if d]; t2 = time.time(); say("downloaded", f"{ta - t:.0f}s, cropped {len(L)} {t2 - ta:.0f}s")
         cutall(L); t3 = time.time(); say(f"cut {t3 - t2:.0f}s")
         # which way up: each crop is shown at four turns; the most readable one wins
@@ -318,14 +328,24 @@ def main():
         for n, d in enumerate(L):
             p = pu[4 * n:4 * n + 4]; g = UPS.index(SC[d["c"]][d["i"]]["up"]); b = int(np.argmax(p)); d["up"] = UPS[b if p[b] - p[g] > .12 else g]; d["pu"] = p
         say(f"turns {time.time() - t3:.0f}s, changed", sum(d["up"] != SC[d["c"]][d["i"]]["up"] for d in L)); t3b = time.time()
+        for d in L: d["hand"] = SC[d["c"]][d["i"]]["hand"] != "none"
         R = list(zip(L, procs.map(build, L, [d["up"] for d in L], chunksize=4))); t4 = time.time(); say(f"composed {t4 - t3:.0f}s"); Q = []
         for d, (s, out) in R:
             for v, o, b, n in out: Q.append((d, v, o, b, n, Image.fromarray(s)))
-        J = ask([([s, Image.fromarray(o)], JUDGE.format(name=title(prod[d["c"]]))) for d, v, o, b, n, s in Q], SCHEMA_J, 170); t5 = time.time(); say(f"judged {t5 - t4:.0f}s"); PR = [(Image.fromarray(o), list(PROBES(title(prod[d["c"]])).items())) for d, v, o, b, n, s in Q]
-        ps = [(im, q) for im, qq in PR for _, q in qq]; keys = [k for _, qq in PR for k, _ in qq]; ans = quick(ps, {n for n, k in enumerate(keys) if k == "score"}); m_ = len(PROBES("")); t5 = time.time(); log = {c: dict(picks=PK[c], res=[]) for c in cs}
+        ims = [Image.fromarray(x[2]) for x in Q]; a1 = quick([(im, q) for im in ims for q in PROBE1.values()], set(range(1, 2 * len(ims), 2))); best = {}
+        for z_, x in enumerate(Q):
+            d, n = x[0], x[4]; p = dict(cut=a1[2 * z_], score=a1[2 * z_ + 1]); w = weigh1(p, n); key = (d["c"], d["i"])
+            if key not in best or w > best[key][0]: best[key] = (w, z_, p)
+        t5 = time.time(); say(f"first look {len(Q)} in {t5 - t4:.0f}s"); B_ = list(best.values()); pr = []; own = []
+        for w, z_, p in B_:
+            c = Q[z_][0]["c"]
+            for k_, q_ in PROBE2(title(dict(prod[c], q=""))).items(): pr.append((ims[z_], q_)); own.append((p, k_))
+            if REF.get(c): pr.append(((REF[c], ims[z_]), SAMEQ)); own.append((p, "same"))
+        for (p, k_), v in zip(own, quick(pr)): p[k_] = v
+        say(f"second look {len(pr)} in {time.time() - t5:.0f}s"); t5 = time.time(); log = {c: dict(picks=PK[c], res=[]) for c in cs}
         zb = io.BytesIO(); z = zipfile.ZipFile(zb, "w", zipfile.ZIP_STORED); by = {}
-        for z_, ((d, v, o, b, n, s), j) in enumerate(zip(Q, J)):
-            pr = dict(zip(keys[z_ * m_:(z_ + 1) * m_], ans[z_ * m_:(z_ + 1) * m_])); n["pu"] = d["pu"]; n["up"] = d["up"]; fn = f"{d['c']}_{d['i']}_{v}"; log[d["c"]]["res"].append(dict(f=fn, id=d["i"], n=n, j=j, p=pr, w=round(worth(j), 2), ok=bool(good(j)))); by[fn] = b
+        for w, z_, p in B_:
+            d, v, o, b, n, s = Q[z_]; n["pu"] = d["pu"]; n["up"] = d["up"]; fn = f"{d['c']}_{d['i']}_{v}"; w = weigh(p, n); log[d["c"]]["res"].append(dict(f=fn, id=d["i"], n=n, p=p, w=w, ok=w >= 3.0)); by[fn] = b
         for c in cs: log[c]["res"].sort(key=lambda r: -r["w"])
         for c in cs:
             for r in (log[c]["res"] if A.masks else log[c]["res"][:2]): z.writestr(f"out/{r['f']}.webp", by[r["f"]])
@@ -335,7 +355,7 @@ def main():
                 for kk in "AB": z.writestr(f"src/{d['c']}_{d['i']}_{kk}.png", cv2.imencode(".png", d[kk])[1].tobytes())
         z.writestr("log.json", json.dumps(log)); z.close(); BG.append(bgp.submit(up, name, zb.getvalue()))
         say(name, len(cs), "products", len(L), "cutouts", len(Q), "pictures, ok for", sum(any(r["ok"] for r in log[c]["res"]) for c in cs), f"| get {t2 - t:.0f}s cut {t3 - t2:.0f}s compose {t4 - t3:.0f}s judge {t5 - t4:.0f}s zip {time.time() - t5:.0f}s")
-        if A.masks or len(codes) <= 100:
+        if not A.fake:
             BG[-1].result()
             r = requests.head(hf_hub_url(A.repo, name, repo_type="dataset"), headers={"Authorization": f"Bearer {get_token()}"}, allow_redirects=False); print("SIGNED", r.headers.get("Location"), flush=True)
     if A.next:

@@ -63,7 +63,7 @@ def tone(rgb, a):
     hi = np.percentile(lum, 98.5); lo = np.percentile(lum, 1.0); top = px[lum >= np.percentile(lum, 92)]; sat = (top.max(1) - top.min(1)) / (top.max(1) + 1)
     neu = top[sat < 0.22]
     if len(neu) > 0.25 * len(top):   # there is something white or gray on the pack: take most of its colour cast out
-        c = neu.mean(0); g = c.mean() / np.maximum(c, 1); x = x * np.clip(1 + 0.75 * (g - 1), 0.88, 1.14)
+        c = neu.mean(0); g = c.mean() / np.maximum(c, 1); x = x * np.clip(1 + 0.9 * (g - 1), 0.85, 1.18)
     lo = min(lo, 28.0) * 0.8; gain = np.clip(248 / max(hi, 1), 1.0, 1.45); x = (x - lo) * (gain * 255 / (255 - lo) if gain > 1 else 255 / (255 - lo))
     md = np.median(np.clip(lum - lo, 0, None) * gain) / 255
     if md < 0.42: gm = np.clip(np.log(0.42) / np.log(max(md, 0.05)), 0.78, 1.0); x = 255 * np.power(np.clip(x, 0, 255) / 255, gm)
@@ -120,3 +120,15 @@ def compose(rgb, alpha, up="up", straighten=True, note=None):
     pm = cv2.resize(c * al[..., None], (nw, nh), interpolation=it); al = np.clip(cv2.resize(al, (nw, nh), interpolation=it), 0, 1)[..., None]
     if k < 1: bl = cv2.GaussianBlur(pm, (0, 0), 1.0); pm = pm + 0.35 * (pm - bl) * (al > .98)
     o = np.full((SIZE, SIZE, 3), 255, np.float32); X, Y = (SIZE - nw) // 2, (SIZE - nh) // 2; o[Y:Y + nh, X:X + nw] = pm + 255 * (1 - al); return np.clip(o, 0, 255).astype(np.uint8)
+def variants(a, b, hand=False):
+    """two soft outlines -> the outlines worth trying: where they agree one, else each, both together, and the hull
+    (which gives back a bite the cutters took out of a flat pack; only the photo's own pixels, and judged like the others)"""
+    ma, mb = a > .5, b > .5; both = (ma & mb).sum(); iou = both / max(1, (ma | mb).sum())
+    if iou > .965: return [("AB", (a + b) / 2)], float(iou)
+    V = [("A", a), ("B", b)]
+    if both > .25 * min(ma.sum(), mb.sum()): V.append(("U", np.maximum(a, b)))
+    m = V[-1][1] > .5
+    if m.any() and not hand:
+        m = fill(main_part(m)); H = hull_of(m.astype(np.float32)); hm = np.zeros(m.shape, np.uint8); cv2.fillConvexPoly(hm, H.astype(np.int32), 1)
+        if .8 < m.sum() / max(1, hm.sum()) < .975: V.append(("H", hm.astype(np.float32)))
+    return V, float(iou)
