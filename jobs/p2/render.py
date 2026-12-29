@@ -7,10 +7,10 @@ repo, writes p2/clean_NN.tar + p2/clean_NN.jsonl. BiRefNet (MIT) only sharpens t
 import argparse, io, json, os, sys, tarfile, time, urllib.request, concurrent.futures as cf, multiprocessing as mp
 P = argparse.ArgumentParser(); P.add_argument("--base", required=True); P.add_argument("--packs", default="0"); P.add_argument("--limit", type=int, default=0); P.add_argument("--out", default="clean"); P.add_argument("--repo", default="DrNimbus/cff-photo-ai"); P.add_argument("--wait", type=float, default=0); P.add_argument("--only", default=""); P.add_argument("--extra", default="")
 A = P.parse_args(); os.makedirs("/tmp/w", exist_ok=True); sys.path.insert(0, "/tmp/w"); os.environ["PYTHONPATH"] = "/tmp/w"
-for f in ("fixpic.py", "hires.py"): open("/tmp/w/" + f, "wb").write(urllib.request.urlopen(A.base + "/" + f, timeout=60).read())
+for f in ("fixpic.py", "hires.py", "hub.py"): open("/tmp/w/" + f, "wb").write(urllib.request.urlopen(A.base + "/" + f, timeout=60).read())
 import numpy as np, cv2
 from huggingface_hub import HfApi, hf_hub_download
-import hires
+import hires, hub
 def main():
     T0 = time.time(); api = HfApi(token=os.environ["HF_TOKEN"]); pool = cf.ProcessPoolExecutor(8, mp_context=mp.get_context("spawn")); list(pool.map(abs, range(16)))
     import torch
@@ -47,7 +47,8 @@ def main():
                 ti = tarfile.TarInfo(c + ".webp"); ti.size = len(b); out.addfile(ti, io.BytesIO(b)); rows.append(dict(c=c, **i))
                 if b2: ti = tarfile.TarInfo(c + ".webp"); ti.size = len(b2); al.addfile(ti, io.BytesIO(b2))
             if j % 256 == 0: print(nm, j, f"{time.time() - t:.0f}s", flush=True)
-        out.close(); al.close(); api.upload_file(path_or_fileobj="/tmp/al.tar", path_in_repo=f"p2/{A.out}alt_{pk:02d}.tar", repo_id=A.repo, repo_type="dataset"); api.upload_file(path_or_fileobj="\n".join(json.dumps(r) for r in rows).encode(), path_in_repo=nm + ".jsonl", repo_id=A.repo, repo_type="dataset"); api.upload_file(path_or_fileobj="/tmp/c.tar", path_in_repo=nm + ".tar", repo_id=A.repo, repo_type="dataset")
+        out.close(); al.close(); sent = hub.put({nm + ".jsonl": "\n".join(json.dumps(r) for r in rows).encode(), nm + ".tar": open("/tmp/c.tar", "rb").read(), f"p2/{A.out}alt_{pk:02d}.tar": open("/tmp/al.tar", "rb").read()}, A.repo, f"p2 render {pk}")
         print("wrote", nm, len(rows), "failed", sum("fail" in r for r in rows), "new edge", sum(r.get("edge") == "new" for r in rows), f"{time.time() - t:.0f}s", flush=True)
+    print("left to send", len(hub.PEND), hub.put({}, A.repo, "p2 render", wait=25), flush=True)
     print("ALL DONE", f"{(time.time() - T0) / 60:.1f} min", flush=True)
 if __name__ == "__main__": main()

@@ -7,7 +7,7 @@ counter-clockwise}), a small lean straightened, dark photos lifted mildly, 96% o
 alone. p2/<file>.tar -> p2/out_<file>.tar + p2/out_<file>.csv."""
 import argparse, concurrent.futures as cf, csv, io, json, os, sys, tarfile, time, urllib.request
 P = argparse.ArgumentParser(); P.add_argument("--base", required=True); P.add_argument("--files", required=True); P.add_argument("--only", default="ai"); P.add_argument("--all", action="store_true"); P.add_argument("--repo", default="DrNimbus/cff-photo-ai"); A = P.parse_args()
-os.makedirs("/tmp/w", exist_ok=True); sys.path.insert(0, "/tmp/w"); open("/tmp/w/fixpic.py", "wb").write(urllib.request.urlopen(A.base + "/fixpic.py", timeout=60).read()) if not os.path.exists("/tmp/w/fixpic.py") else None
+os.makedirs("/tmp/w", exist_ok=True); sys.path.insert(0, "/tmp/w"); [open("/tmp/w/" + n, "wb").write(urllib.request.urlopen(A.base + "/" + n, timeout=60).read()) for n in ("fixpic.py", "hub.py") if not os.path.exists("/tmp/w/" + n)]
 import numpy as np, cv2; cv2.setNumThreads(1)
 from fixpic import lean, frame, mask, light_k
 def one(a):
@@ -19,8 +19,8 @@ def one(a):
         ok, o = cv2.imencode(".webp", frame(q, 0, d), [cv2.IMWRITE_WEBP_QUALITY, 90]); return c, o.tobytes(), turn, d, round(k, 3), round(f, 3), "fixed"
     except Exception as e: return c, None, turn, 0, 0, 0, repr(e)[:60]
 if __name__ == "__main__":
-    from huggingface_hub import HfApi, hf_hub_download
-    api = HfApi(token=os.environ["HF_TOKEN"]); J = lambda n: json.load(urllib.request.urlopen(A.base + "/" + n, timeout=60)); TU = J("turns.json"); src = {x[0]: x[1] for x in J("list.json")}
+    from huggingface_hub import hf_hub_download
+    import hub; J = lambda n: json.load(urllib.request.urlopen(A.base + "/" + n, timeout=60)); TU = J("turns.json"); src = {x[0]: x[1] for x in J("list.json")}
     with cf.ProcessPoolExecutor(8) as ex:
         for f in A.files.split(","):
             t = time.time(); T = tarfile.open(hf_hub_download(A.repo, f"p2/{f}.tar", repo_type="dataset", token=os.environ["HF_TOKEN"])); N = [n for n in T.getnames() if A.only == "any" or src.get(n[:-5]) == A.only]; rows = []; out = tarfile.open("/tmp/o.tar", "w")
@@ -28,6 +28,7 @@ if __name__ == "__main__":
                 rows.append([r[0]] + list(r[2:]))
                 if r[1]: i = tarfile.TarInfo(r[0] + ".webp"); i.size = len(r[1]); out.addfile(i, io.BytesIO(r[1]))
             out.close(); b = io.StringIO(); w = csv.writer(b); w.writerow(["c", "turn", "deg", "light", "fill", "state"]); w.writerows(rows)
-            api.upload_file(path_or_fileobj=b.getvalue().encode(), path_in_repo=f"p2/out_{f}.csv", repo_id=A.repo, repo_type="dataset"); api.upload_file(path_or_fileobj="/tmp/o.tar", path_in_repo=f"p2/out_{f}.tar", repo_id=A.repo, repo_type="dataset")
+            hub.put({f"p2/out_{f}.csv": b.getvalue().encode(), f"p2/out_{f}.tar": open("/tmp/o.tar", "rb").read()}, A.repo, f"p2 repairs {f}")
             print(f, len(rows), "fixed", sum(r[-1] == "fixed" for r in rows), "turned", sum(r[1] > 0 for r in rows), "leaning", sum(bool(r[2]) for r in rows), f"{time.time() - t:.0f}s", flush=True)
+    print("left", len(hub.PEND), hub.put({}, A.repo, "p2 repairs", wait=60), flush=True)
     print("ALL DONE", flush=True)
