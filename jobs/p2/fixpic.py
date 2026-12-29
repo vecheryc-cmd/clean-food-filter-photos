@@ -37,6 +37,8 @@ def light(im,m):
     if k<1.03 and g==1: return im
     x=np.clip(im.astype(np.float32)*k/255,0,1)**g*255; w=cv2.GaussianBlur(m.astype(np.float32),(0,0),1)[...,None]
     return np.clip(im*(1-w)+x*w,0,255).astype(np.uint8)
+def light_k(im,m):
+    v=im.max(2)[m>0]; return float(np.clip(243/max(np.percentile(v,98),1),1,1.35)) if len(v) else 1.0
 def frame(im,turn=0,deg=0,size=800,fill=.96,do_light=True):
     if turn: im=np.ascontiguousarray(np.rot90(im,turn//90))
     m=mask(im)
