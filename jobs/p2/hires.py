@@ -55,7 +55,19 @@ def stage1(a):
         r=stage1b(c,cb,ob)
         if r[1] is not None: return r
         best=r
-    return best
+    return fallback(c,cb,best[2])
+def fallback(c,cb,why):
+    """original not found or not the same picture: work from the 400 px picture, its gray plate and drawn shadow removed"""
+    try:
+        C=cv2.imdecode(np.frombuffer(cb,np.uint8),1).astype(float); n=C.shape[0]; bg=np.median(np.concatenate([C[:12,:12].reshape(-1,3),C[:12,-12:].reshape(-1,3)]),0); m=np.abs(C-bg).max(2)>14; best=None
+        for w,h in cand_boxes(m,n):
+            B=shadow_plate(w,h,n,bg); y=int((n+h)/2)+3; r=np.abs(C[y:]-B[y:]).mean()
+            if best is None or r<best[0]: best=(r,B)
+        a=np.clip((np.abs(C-best[1]).max(2)-7)/12,0,1).astype(np.float32); hard=biggest(cv2.morphologyEx((a>.5).astype(np.uint8),cv2.MORPH_CLOSE,np.ones((5,5)))); a=np.where(cv2.erode(hard.astype(np.uint8),np.ones((5,5)))>0,1,np.where(cv2.dilate(hard.astype(np.uint8),np.ones((3,3)))>0,a,0)).astype(np.float32)
+        ys,xs=np.where(hard); x0,x1,y0,y1=xs.min(),xs.max()+1,ys.min(),ys.max()+1; Z=1000; k=Z*.88/max(x1-x0,y1-y0); T=np.array([[k,0,Z/2-k*(x0+x1)/2],[0,k,Z/2-k*(y0+y1)/2]])
+        H=cv2.warpAffine(np.clip(C,0,255).astype(np.uint8),T,(Z,Z),flags=cv2.INTER_CUBIC,borderMode=cv2.BORDER_CONSTANT,borderValue=tuple(float(v) for v in bg)); A=np.clip(cv2.warpAffine(a,T,(Z,Z),flags=cv2.INTER_CUBIC),0,1); A=np.clip((cv2.GaussianBlur(A,(0,0),1.5)-.3)/.5,0,1)
+        return c,(H,(A*255).astype(np.uint8)),dict(small=1,why0=why)
+    except Exception as e: return c,None,repr(e)[:80]
 def stage1b(c,cb,ob):
     try:
         C=cv2.imdecode(np.frombuffer(cb,np.uint8),1); O=cv2.imdecode(np.frombuffer(ob,np.uint8),1); r=register(C,O)
@@ -78,17 +90,21 @@ def biggest(m):
     N,L,S,_=cv2.connectedComponentsWithStats(m.astype(np.uint8))
     if N<2: return m.astype(bool)
     big=S[1:,4].max(); m=np.isin(L,[i for i in range(1,N) if S[i,4]>.03*big]).astype(np.uint8); q,_=cv2.findContours(m,cv2.RETR_EXTERNAL,cv2.CHAIN_APPROX_SIMPLE); return cv2.drawContours(np.zeros_like(m),q,-1,1,-1)>0
+def finish(H,A,info,key):
+    H=H.astype(np.float32); inn=(A>.985).astype(np.float32); inn=cv2.erode(inn,np.ones((3,3))); den=cv2.GaussianBlur(inn,(0,0),3)+1e-4; Fg=cv2.GaussianBlur(H*inn[...,None],(0,0),3)/den[...,None]
+    w=np.where((den>.02),np.clip((1-inn),0,1),0)[...,None]*np.clip((1-A)*2.5,0,1)[...,None]; H=H*(1-w)+Fg*w
+    R=np.clip(H*A[...,None]+255*(1-A[...,None]),0,255).astype(np.uint8); d,li=lean(R); d=round(float(d),1) if abs(d)>=1 else 0; info[key]=d
+    return cv2.imencode('.webp',frame(R,0,d),[cv2.IMWRITE_WEBP_QUALITY,90])[1].tobytes()
 def stage3(a):
-    """new soft edge where the two outlines agree on the object, else the old outline; white, straight, bright, 96%"""
+    """new soft edge (BiRefNet) where the two outlines agree on the object, else the old outline and the new one as an
+    alternative for the eye check; white, straight, bright, 96%"""
     c,H,A8,P8,info=a
     try:
-        A=A8.astype(np.float32)/255; use='old'
+        A=A8.astype(np.float32)/255; info['edge']='old'; alt=None
         if P8 is not None:
-            P=P8.astype(np.float32)/255; m0,m1=biggest(A>.5),biggest(P>.5); iou=(m0&m1).sum()/max((m0|m1).sum(),1); info['iou']=round(float(iou),3)
-            if iou>=.95:
-                near=cv2.dilate(m0.astype(np.uint8),np.ones((31,31)))>0; A=np.where(near&(cv2.dilate(m1.astype(np.uint8),np.ones((7,7)))>0),np.clip((P-.3)/.6,0,1),0); A[cv2.erode(m1.astype(np.uint8),np.ones((9,9)))>0]=1; use='new'
-        info['edge']=use; H=H.astype(np.float32); inn=(A>.985).astype(np.float32); inn=cv2.erode(inn,np.ones((3,3))); den=cv2.GaussianBlur(inn,(0,0),3)+1e-4; Fg=cv2.GaussianBlur(H*inn[...,None],(0,0),3)/den[...,None]
-        w=np.where((den>.02),np.clip((1-inn),0,1),0)[...,None]*np.clip((1-A)*2.5,0,1)[...,None]; H=H*(1-w)+Fg*w
-        R=np.clip(H*A[...,None]+255*(1-A[...,None]),0,255).astype(np.uint8); d,li=lean(R); info['lean']=round(float(d),1) if abs(d)>=1 else 0
-        X=frame(R,0,info['lean']); ok,b=cv2.imencode('.webp',X,[cv2.IMWRITE_WEBP_QUALITY,90]); return c,b.tobytes(),info
-    except Exception as e: return c,None,dict(info,why=repr(e)[:80])
+            P=P8.astype(np.float32)/255; m0,m1=biggest(A>.5),biggest(P>.5); iou=(m0&m1).sum()/max((m0|m1).sum(),1); info['iou']=round(float(iou),3); info['more']=round(float((m1&~m0).sum()/max(m0.sum(),1)),3); info['less']=round(float((m0&~m1).sum()/max(m0.sum(),1)),3)
+            N=np.where(cv2.dilate(m1.astype(np.uint8),np.ones((7,7)))>0,np.clip((P-.3)/.6,0,1),0); N[cv2.erode(m1.astype(np.uint8),np.ones((9,9)))>0]=1
+            if iou>=.95 or (info.get('small') and iou>=.9): near=cv2.dilate(m0.astype(np.uint8),np.ones((31,31)))>0; A=np.where(near,N,0); info['edge']='new'
+            elif iou>=.7: alt=finish(H,N,info,'lean_alt')
+        return c,finish(H,A,info,'lean'),info,alt
+    except Exception as e: return c,None,dict(info,why=repr(e)[:80]),None
