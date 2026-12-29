@@ -10,6 +10,6 @@ b = io.BytesIO(); t = tarfile.open(fileobj=b, mode="w"); n = []
 for p in A.parts.split(","):
     try: f = hf_hub_download(R, f"d29/{p}.zip", repo_type="dataset")
     except Exception as e: print("missing", p, repr(e)[:60]); continue
-    t.add(f, p + ".zip"); n.append(p)
+    t.add(os.path.realpath(f), p + ".zip"); n.append(p)
 t.close(); f = f"d29/bundle_parts.tar"; HfApi().upload_file(path_or_fileobj=b.getvalue(), path_in_repo=f, repo_id=R, repo_type="dataset"); print("PARTS", n)
 print("LINK", requests.head(hf_hub_url(R, f, repo_type="dataset"), headers=H, allow_redirects=False, timeout=60).headers.get("Location"), flush=True)
