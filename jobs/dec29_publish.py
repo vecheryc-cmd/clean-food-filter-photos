@@ -8,7 +8,8 @@
 import argparse, collections, io, os, re, zipfile, requests
 from PIL import Image
 from huggingface_hub import HfApi, hf_hub_download, CommitOperationAdd
-P = argparse.ArgumentParser(); P.add_argument("--list", required=True); P.add_argument("--repo", default="DrNimbus/cff-photo-ai"); A = P.parse_args()
+P = argparse.ArgumentParser(); P.add_argument("--list", required=True); P.add_argument("--repo", default="DrNimbus/cff-photo-ai"); P.add_argument("--folder", default="final2", choices=["final2", "final3"])   # final3 = a better picture for a product whose final2 picture is already served
+A = P.parse_args()
 api = HfApi(); by = collections.OrderedDict(); ops = []; n = 0; bad = []
 ER = {}
 for z, f, *e in requests.get(A.list, timeout=60).json()["items"]:
@@ -31,7 +32,7 @@ def fix(d, e):
     return erase(d, e['erase']) if e.get('erase') else d
 def flush(force=False):
     global ops
-    if ops and (force or len(ops) >= 500): api.create_commit(A.repo, repo_type="dataset", operations=ops, commit_message=f"final2 ({n})"); ops = []
+    if ops and (force or len(ops) >= 500): api.create_commit(A.repo, repo_type="dataset", operations=ops, commit_message=f"{A.folder} ({n})"); ops = []
 for s, L in by.items():
     z = zipfile.ZipFile(hf_hub_download(A.repo, f"d29/{s}.zip", repo_type="dataset"))
     for f in L:
@@ -39,7 +40,7 @@ for s, L in by.items():
         try: d = z.read(f"out/{f}.webp"); assert Image.open(io.BytesIO(d)).size == (800, 800) and re.fullmatch(r"\d{4,14}", c)
         except Exception as e: bad.append(f); print("missing", s, f, repr(e)[:80], flush=True); continue
         if f in ER: d = fix(d, ER[f])
-        ops.append(CommitOperationAdd(f"final2/{c[:3]}/{c}.webp", d)); n += 1; flush()
-flush(True); have = {f for f in api.list_repo_files(A.repo, repo_type="dataset") if f.startswith("final2/")}
-miss = [f for L in by.values() for f in L if f"final2/{f.split('_')[0][:3]}/{f.split('_')[0]}.webp" not in have]
-print("PUBLISHED", n, "bad", len(bad), "not in final2", len(miss), miss[:10], "| final2 now", len(have), flush=True)
+        ops.append(CommitOperationAdd(f"{A.folder}/{c[:3]}/{c}.webp", d)); n += 1; flush()
+flush(True); have = {f for f in api.list_repo_files(A.repo, repo_type="dataset") if f.startswith(A.folder + "/")}
+miss = [f for L in by.values() for f in L if f"{A.folder}/{f.split('_')[0][:3]}/{f.split('_')[0]}.webp" not in have]
+print("PUBLISHED", n, "bad", len(bad), "not in", A.folder, len(miss), miss[:10], "| now", len(have), flush=True)
