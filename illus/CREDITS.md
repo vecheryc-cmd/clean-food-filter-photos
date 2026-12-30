@@ -11,7 +11,8 @@ unchanged.
   - Settings: 9 scheduler steps (8 model passes), guidance 0, scheduler shift 3, 1024 x 1024, fixed seeds.
 - Generated on two Hugging Face Jobs GPU runs (24 November 2026). Job script: `jobs/illus_gen.py`; prompts:
   `jobs/illus_types.json`.
-- Second set (file names starting with `k-`, 181 pictures): two more GPU runs on 29 and 30 December 2026, same model,
+- Second set (file names starting with `k-`, 186 pictures): two more GPU runs on 29 and 30 December 2026
+  (five of them on the free public Z-Image-Turbo page), same model,
   same settings; prompts `jobs/illus_types2.json` and, where the first try showed the wrong food, `jobs/illus_types3.json`.
   Three were corrected by hand (measuring marks painted out on two broths, the water glass cut out).
 - Finished in the Clean Food Filter workspace (`scripts/illus/publish_illus.py`): background lifted to pure white,
