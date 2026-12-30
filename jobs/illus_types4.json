@@ -1,0 +1,13 @@
+{
+ "model": "Tongyi-MAI/Z-Image-Turbo",
+ "types": [
+  {
+   "id": "k-elbow-macaroni",
+   "prompt": "Professional studio product photograph of a heap of uncooked dry elbow macaroni pasta, many small short curved C-shaped hollow golden-yellow tubes with smooth surface. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+  },
+  {
+   "id": "k-rotini",
+   "prompt": "Professional studio product photograph of a heap of uncooked dry rotini pasta, many short tight golden-yellow corkscrew spirals. Photorealistic, real textures, natural soft daylight, gentle soft shadow, sharp focus, true-to-life colors, centered, the whole item in frame, isolated on a plain pure white background. No text, no label, no logo, no brand, no letters, no numbers, no hands, no people."
+  }
+ ]
+}
